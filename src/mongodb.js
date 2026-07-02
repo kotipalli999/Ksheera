@@ -391,12 +391,18 @@ const paymentSchema = new mongoose.Schema({
         default: 0
     },
 
+    farmerOutstanding: {
+        type: Number,
+        default: 0
+    },
+
     paymentStatus: {
         type: String,
         enum: [
             "Pending",
             "Partial",
-            "Paid"
+            "Paid",
+            "Farmer Due"
         ],
         default: "Pending"
     },
@@ -417,7 +423,7 @@ const paymentSchema = new mongoose.Schema({
         enum: [
             "Cash",
             "UPI",
-             "Bank Transfer",
+            "Bank Transfer",
             "Cheque"
         ],
         default: "Cash"

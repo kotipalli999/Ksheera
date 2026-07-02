@@ -58,6 +58,7 @@ href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
                 <option value="paid">Paid</option>
                 <option value="pending">Pending</option>
                 <option value="partial">Partial</option>
+                <option value="farmer due">Farmer Due</option>
             </select>
         </div>
 
@@ -230,60 +231,91 @@ href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
 
             <!-- Payment Amount -->
 
-            <div class="form-group">
+            <!-- Payment Amount -->
 
-                <label>Amount to Pay (₹):</label>
+<div class="form-group">
 
-                <input
-                    type="number"
-                    id="modalAmount"
-                    min="1"
-                    step="0.01"
-                    required>
+    <label>Amount to Pay (₹):</label>
 
-            </div>
+    <input
+        type="number"
+        id="modalAmount"
+        min="1"
+        step="0.01"
+        required>
 
-            <!-- Payment Method -->
+</div>
 
-            <div class="form-group">
+<!-- Payment Type -->
 
-                <label>Payment Method:</label>
+<div class="form-group">
 
-                <select id="modalMethod">
+    <label>Payment Type:</label>
 
-                    <option value="Cash">
-                        Cash
-                    </option>
+    <select
+        id="modalPaymentType"
+        name="paymentType">
 
-                    <option value="UPI">
-                        UPI
-                    </option>
+        <option value="Settlement" selected>
+            Settlement
+        </option>
 
-                    <option value="Bank Transfer">
-                        Bank Transfer
-                    </option>
+        <option value="Advance">
+            Advance
+        </option>
 
-                    <option value="Cheque">
-                        Cheque
-                    </option>
+        <option value="Bonus">
+            Bonus
+        </option>
 
-                </select>
+        <option value="Deduction">
+            Deduction
+        </option>
 
-            </div>
+    </select>
 
-            <!-- Optional Remarks -->
+</div>
 
-            <div class="form-group">
+<!-- Payment Method -->
 
-                <label>Remarks</label>
+<div class="form-group">
 
-                <input
-                    type="text"
-                    id="modalRemarks"
-                    placeholder="Optional remarks">
+    <label>Payment Method:</label>
 
-            </div>
+    <select id="modalMethod">
 
+        <option value="Cash">
+            Cash
+        </option>
+
+        <option value="UPI">
+            UPI
+        </option>
+
+        <option value="Bank Transfer">
+            Bank Transfer
+        </option>
+
+        <option value="Cheque">
+            Cheque
+        </option>
+
+    </select>
+
+</div>
+
+<!-- Optional Remarks -->
+
+<div class="form-group">
+
+    <label>Remarks</label>
+
+    <input
+        type="text"
+        id="modalRemarks"
+        placeholder="Optional remarks">
+
+</div>
             <!-- Actions -->
 
             <div class="modal-actions">
@@ -633,6 +665,11 @@ function setupPaymentForm() {
                 document.getElementById("modalNetPayable").value,
 
             paidAmount: amount,
+            
+            paymentType:
+            document.getElementById(
+                "modalPaymentType"
+            ).value,
 
             paymentMethod: method,
 

@@ -15,7 +15,7 @@ const { setIo } = require("./socketService");
 setIo(io);
 
 const { Farmer, CollectionAgent, MilkCollection, BaseRate, Counter, Payment, PaymentTransaction, FatRate } = require('./mongodb');
-
+const { recalculateFarmer } =require("./recalculateService");
 /* Multer Configuration */
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
@@ -464,14 +464,46 @@ app.post("/agent/update-farmer/:id", isAgentLoggedIn, async (req, res) => {
 /* 🗑 Delete Farmer Route */
 app.get("/agent/delete-farmer/:id", isAgentLoggedIn, async (req, res) => {
   try {
-    await Farmer.findByIdAndDelete(req.params.id);
+
+    const collections =
+      await MilkCollection.countDocuments({
+        farmerId: req.params.id
+      });
+
+    const transactions =
+      await PaymentTransaction.countDocuments({
+        farmerId: req.params.id
+      });
+
+    if (
+      collections > 0 ||
+      transactions > 0
+    ) {
+
+      return res.send(
+        "Cannot delete farmer with accounting records"
+      );
+
+    }
+
+    await Farmer.findByIdAndDelete(
+      req.params.id
+    );
+
+    await Payment.deleteOne({
+      farmerId: req.params.id
+    });
+
     res.redirect("/agent/farmers");
+
   } catch (error) {
+
     console.log(error);
+
     res.status(500).send("Delete Error");
+
   }
 });
-
 /* ========================================================
    AUTHENTICATION POST ROUTES
    ======================================================== */
@@ -751,6 +783,8 @@ await MilkCollection.create({
   snfPrice: finalSnfPrice,
   totalAmount: parsedTotalAmount
 });
+/* NEW */
+await recalculateFarmer(farmerId);
 
     if (req.xhr ||
         (req.headers.accept &&
@@ -842,25 +876,50 @@ if (
     "Required readings are missing."
   );
 }
-    await MilkCollection.findByIdAndUpdate(
-  req.params.id,
-  {
-    collectionAgent: req.session.agent,
-    farmerId,
-    session,
-    milkType,
-    readingSource,
-    liters: parsedLiters,
-    fat: parsedFat,
-    snf: parsedSnf,
-    calcMethod,
-    rate: parsedRate,
-    fatPrice: parsedFatPrice,
-    snfPrice: parsedSnfPrice,
-    totalAmount: parsedTotalAmount
-  }
+    const oldCollection =
+    await MilkCollection.findById(
+        req.params.id
+    );
+
+if (!oldCollection) {
+    return res
+        .status(404)
+        .send("Collection record not found");
+}
+await MilkCollection.findByIdAndUpdate(
+    req.params.id,
+    {
+        collectionAgent: req.session.agent,
+        farmerId,
+        session,
+        milkType,
+        readingSource,
+        liters: parsedLiters,
+        fat: parsedFat,
+        snf: parsedSnf,
+        calcMethod,
+        rate: parsedRate,
+        fatPrice: parsedFatPrice,
+        snfPrice: parsedSnfPrice,
+        totalAmount: parsedTotalAmount
+    }
 );
-    res.redirect("/agent/collections");
+
+/* Old Farmer */
+await recalculateFarmer(
+    oldCollection.farmerId
+);
+
+/* New Farmer */
+if (
+    String(oldCollection.farmerId) !==
+    String(farmerId)
+) {
+    await recalculateFarmer(
+        farmerId
+    );
+}
+  res.redirect("/agent/collections");
 
   } catch (error) {
     console.log(error);
@@ -870,18 +929,65 @@ if (
 /* 5. 🗑 పాల సేకరణ రికార్డును డిలీట్ చేసే రూట్ (GET) */
 app.get("/agent/delete-collection/:id", isAgentLoggedIn, async (req, res) => {
   try {
-    await MilkCollection.findByIdAndDelete(req.params.id);
+
+    const collection =
+      await MilkCollection.findById(
+        req.params.id
+      );
+
+    if (!collection) {
+      return res
+        .status(404)
+        .send("Collection record not found");
+    }
+
+    const farmerId =
+      collection.farmerId;
+
+    await MilkCollection.findByIdAndDelete(
+      req.params.id
+    );
+
+    await recalculateFarmer(
+      farmerId
+    );
+
     res.redirect("/agent/collections");
+
   } catch (error) {
+
     console.log(error);
-    res.status(500).send("Error deleting milk record");
+
+    res.status(500).send(
+      "Error deleting milk record"
+    );
   }
 });
 /*agent delete milk collections from dashboard route*/
 app.post("/agent/delete-collection/:id", isAgentLoggedIn, async (req, res) => {
   try {
 
-    await MilkCollection.findByIdAndDelete(req.params.id);
+    const collection =
+      await MilkCollection.findById(
+        req.params.id
+      );
+
+    if (!collection) {
+      return res
+        .status(404)
+        .send("Collection record not found");
+    }
+
+    const farmerId =
+      collection.farmerId;
+
+    await MilkCollection.findByIdAndDelete(
+      req.params.id
+    );
+
+    await recalculateFarmer(
+      farmerId
+    );
 
     res.redirect("/agent/collections");
 
@@ -889,12 +995,13 @@ app.post("/agent/delete-collection/:id", isAgentLoggedIn, async (req, res) => {
 
     console.log(error);
 
-    res.status(500).send("Error deleting milk record");
+    res.status(500).send(
+      "Error deleting milk record"
+    );
   }
 });
-
 /*base rate and snf and fat rates given by collection agent routes for update*/
-app.get("/agent/base-rate/:milkType", async (req, res) => {
+app.get("/agent/base-rate/:milkType",isAgentLoggedIn,async (req, res) => {
     try {
         const { milkType } = req.params;
 
@@ -914,7 +1021,7 @@ app.get("/agent/base-rate/:milkType", async (req, res) => {
         res.status(500).json({ message: "Server Error" });
     }
 });
-app.post("/agent/base-rate", async (req, res) => {
+app.post("/agent/base-rate", isAgentLoggedIn, async (req, res) => {
     try {
         const {
             milkType,
@@ -950,7 +1057,7 @@ app.post("/agent/base-rate", async (req, res) => {
         });
     }
 });
-app.post("/agent/base-rate/ts", async (req, res) => {
+app.post("/agent/base-rate/ts", isAgentLoggedIn, async (req, res) => {
     try {
         const { milkType, tsRate } = req.body;
 
@@ -969,7 +1076,7 @@ app.post("/agent/base-rate/ts", async (req, res) => {
     }
 });
 /*update two axis rates*/
-app.post("/agent/base-rate/two-axis", async (req, res) => {
+app.post("/agent/base-rate/two-axis", isAgentLoggedIn, async (req, res) => {
     try {
         const {
             milkType,
@@ -995,7 +1102,7 @@ app.post("/agent/base-rate/two-axis", async (req, res) => {
     }
 });
 /*farmer ledger routes*/
-app.get("/agent/farmer-ledger", async (req, res) => {
+app.get("/agent/farmer-ledger",isAgentLoggedIn, async (req, res) => {
 
     try {
 
@@ -1379,7 +1486,7 @@ if (payment) {
 );
 
 /*fat rate chart rates saved data base route*/
-app.post('/agent/fat-rate', async (req, res) => {
+app.post('/agent/fat-rate',isAgentLoggedIn,async (req, res) => {
   try {
     const {
       milkType,
@@ -1518,7 +1625,7 @@ app.put('/agent/fat-rate/:id', async (req, res) => {
   }
 });
 /*payment routes*/
-app.get("/agent/totals", async (req, res) => {
+app.get("/agent/totals", isAgentLoggedIn, async (req, res) => {
 
     try {
 
@@ -1583,7 +1690,8 @@ app.get("/agent/totals", async (req, res) => {
 
 });
 
-app.get("/agent/payments", async (req, res) => {
+app.get("/agent/payments",
+    isAgentLoggedIn, async (req, res) => {
 
     try {
 
@@ -1775,6 +1883,9 @@ app.post("/agent/api/pay/:id", async (req, res) => {
             netPayableAmount,
 
             paidAmount,
+            
+            paymentType,
+
 
             paymentMethod,
 
@@ -1843,7 +1954,24 @@ app.post("/agent/api/pay/:id", async (req, res) => {
             });
 
         }
+if (
+    ![
+        "Settlement",
+        "Advance",
+        "Bonus",
+        "Deduction"
+    ].includes(paymentType)
+) {
 
+    return res.status(400).json({
+
+        success: false,
+
+        message: "Invalid payment type."
+
+    });
+
+}
         /* Find Existing Summary */
 
         let payment =
@@ -1922,30 +2050,57 @@ app.post("/agent/api/pay/:id", async (req, res) => {
         payment.netPayableAmount =
             parsedNetPayableAmount;
 
-        const currentBalance =
-            payment.netPayableAmount -
-            payment.paidAmount;
+        if (paymentType === "Settlement") {
 
-        if (parsedPaidAmount > currentBalance) {
+    const currentBalance =
+    payment.balanceDue;
 
-            return res.status(400).json({
+    if (parsedPaidAmount > currentBalance) {
 
-                success: false,
+        return res.status(400).json({
 
-                message:
-                    "Payment cannot exceed Balance Due."
+            success: false,
 
-            });
+            message:
+                "Payment cannot exceed Balance Due."
 
-        }
+        });
 
-        payment.paidAmount +=
-            parsedPaidAmount;
+    }
 
-        payment.balanceDue =
-            payment.netPayableAmount -
-            payment.paidAmount;
+    payment.paidAmount +=
+        parsedPaidAmount;
+}
 
+else if (paymentType === "Advance") {
+
+    payment.advanceAmount +=
+        parsedPaidAmount;
+}
+
+else if (paymentType === "Bonus") {
+
+    payment.bonusAmount +=
+        parsedPaidAmount;
+}
+
+else if (paymentType === "Deduction") {
+
+    payment.deductionAmount +=
+        parsedPaidAmount;
+}
+
+/* Recalculate */
+
+payment.netPayableAmount =
+    payment.totalMilkAmount +
+    payment.bonusAmount -
+    payment.advanceAmount -
+    payment.deductionAmount;
+
+payment.balanceDue =
+    payment.netPayableAmount -
+    payment.paidAmount;
         payment.lastPaymentMethod =
     paymentMethod;
 
@@ -1971,12 +2126,7 @@ payment.lastPaymentDate =
             payment.paymentStatus = "Pending";
 
         }
-        payment.lastPaymentMethod =
-    paymentMethod;
-
-payment.lastPaymentDate =
-    new Date();
-
+        
 console.log(
     "Before Save Method:",
     payment.lastPaymentMethod
@@ -2001,7 +2151,7 @@ console.log(
         `TXN-${Date.now()}`,
 
     paymentType:
-        "Settlement",
+    paymentType || "Settlement",
 
     transactionAmount:
         parsedPaidAmount,
@@ -2034,6 +2184,7 @@ console.log(
         null
 
 });
+await recalculateFarmer(farmerId);
 
 
         res.json({
@@ -2086,7 +2237,7 @@ app.post(
     }
 );
 /*payment transaction routes*/
-app.get("/agent/payment-transactions", async (req, res) => {
+app.get("/agent/payment-transactions",isAgentLoggedIn, async (req, res) => {
 
     try {
 
@@ -2480,10 +2631,32 @@ app.get(
 
         try {
 
+            const transaction =
+                await PaymentTransaction
+                    .findById(
+                        req.params.id
+                    );
+
+            if (!transaction) {
+
+                return res
+                    .status(404)
+                    .send(
+                        "Transaction not found"
+                    );
+            }
+
+            const farmerId =
+                transaction.farmerId;
+
             await PaymentTransaction
                 .findByIdAndDelete(
                     req.params.id
                 );
+
+            await recalculateFarmer(
+                farmerId
+            );
 
             res.redirect(
                 "/agent/payment-transactions"
@@ -2500,6 +2673,46 @@ app.get(
         }
     }
 );
+/*payment transaction updated route*/
+app.post(
+"/agent/payment-transactions/update/:id",
+isAgentLoggedIn,
+async (req,res)=>{
+
+    const {
+        transactionAmount,
+        paymentMethod,
+        remarks
+    } = req.body;
+
+    const transaction =
+        await PaymentTransaction.findById(
+            req.params.id
+        );
+
+    if(!transaction){
+        return res.status(404)
+        .send("Transaction not found");
+    }
+
+    await PaymentTransaction.findByIdAndUpdate(
+        req.params.id,
+        {
+            transactionAmount,
+            paymentMethod,
+            remarks
+        }
+    );
+
+    await recalculateFarmer(
+        transaction.farmerId
+    );
+
+    res.redirect(
+        "/agent/payment-transactions"
+    );
+});
+
 /*farmer login routes begin here*/
 app.get("/farmerlogout", (req, res) => {
 
