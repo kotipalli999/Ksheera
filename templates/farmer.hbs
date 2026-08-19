@@ -68,26 +68,56 @@
         readonly
     >
 </div>
-                        <div class="form-group">
-                            <label>Name</label>
-                            <input type="text" name="name" value="{{farmer.name}}" required>
-                        </div>
-                        <div class="form-group">
-                            <label>Username</label>
-                            <input type="text" name="username" value="{{farmer.username}}" required>
-                        </div>
-                        <div class="form-group">
-                            <label>Password</label>
-                            <input type="password" name="password" placeholder="Enter Password" {{#unless farmer}}required{{/unless}}>
-                        </div>
-                        <div class="form-group">
-                            <label>Mobile</label>
-                            <input type="text" name="mobile" value="{{farmer.mobile}}" required>
-                        </div>
-                        <div class="form-group">
-                            <label>Village</label>
-                            <input type="text" name="village" value="{{farmer.village}}" required>
-                        </div>
+
+<div class="form-group">
+    <label>Name</label>
+    <input
+        type="text"
+        name="name"
+        value="{{farmer.name}}"
+        required
+    >
+</div>
+
+<div class="form-group">
+    <label>Username</label>
+    <input
+        type="text"
+        name="username"
+        value="{{farmer.username}}"
+        required
+    >
+</div>
+
+<div class="form-group">
+    <label>Password</label>
+    <input
+        type="password"
+        name="password"
+        placeholder="Enter Password"
+        {{#unless farmer}}required{{/unless}}
+    >
+</div>
+
+<div class="form-group">
+    <label>Mobile</label>
+    <input
+        type="text"
+        name="mobile"
+        value="{{farmer.mobile}}"
+        required
+    >
+</div>
+
+<div class="form-group">
+    <label>Village</label>
+    <input
+        type="text"
+        name="village"
+        value="{{farmer.village}}"
+        required
+    >
+</div>
                     </div>
 
                     <div class="form-group" style="margin-bottom: 20px;">

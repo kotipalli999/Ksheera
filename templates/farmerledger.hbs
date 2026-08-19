@@ -367,17 +367,17 @@ document.getElementById(
             item => {
                 tbody.innerHTML += `
                     <tr>
-                        <td>${new Date(item.collectionDate).toLocaleDateString()}</td>
-                        <td>${item.session}</td>
-                        <td>${item.milkType}</td>
-                        <td>${item.liters} L</td>
-                        <td>${item.fat} / ${item.snf}</td>
-                        <td>₹ ${item.rate}</td>
-                        <td>₹ ${item.totalAmount}</td>
-                        <td>₹ ${item.advanceAdjusted || 0}</td>
-                        <td>₹ ${item.paidAmount || 0}</td>
-                        <td>₹ ${item.balance || item.totalAmount}</td>
-                    </tr>
+    <td>${new Date(item.collectionDate).toLocaleDateString()}</td>
+    <td>${item.session}</td>
+    <td>${item.milkType}</td>
+    <td>${item.liters} L</td>
+    <td>${item.fat} / ${item.snf}</td>
+    <td>₹ ${item.rate}</td>
+    <td>₹ ${item.totalAmount}</td>
+    <td>₹ ${item.advanceAdjusted ?? 0}</td>
+    <td>₹ ${item.paidAmount ?? 0}</td>
+    <td>₹ ${item.balance ?? 0}</td>
+</tr>
                 `;
             }
         );
