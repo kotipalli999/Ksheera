@@ -6,6 +6,15 @@ async function getTenantConnection(databaseName) {
 
     try {
 
+        // ✅ Added validation (no existing code changed)
+        if (!databaseName) {
+            throw new Error("Tenant database name is required.");
+        }
+
+        if (!databaseName.startsWith("ksheera_")) {
+            throw new Error(`Invalid tenant database: ${databaseName}`);
+        }
+
         if (connections[databaseName]) {
             return connections[databaseName];
         }

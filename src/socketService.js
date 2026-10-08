@@ -4,10 +4,11 @@ function setIo(socketIo) {
   io = socketIo;
 }
 
-function sendReading(data) {
-  if (io) {
-    io.emit("milk-reading", data);
-  }
+// Send milk reading only to one tenant
+function sendReading(tenantDb, data) {
+  if (!io) return;
+
+  io.to(tenantDb).emit("milk-reading", data);
 }
 
 module.exports = {

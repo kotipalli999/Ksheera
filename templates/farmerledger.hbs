@@ -23,9 +23,9 @@ href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
             <a href="/agent/profile">👤 Profile</a>
             <a href="/agent/farmers">🚜 Farmers</a>
             <a href="/agent/collections">🥛 Milk Collection</a>
-            <a href="/agent/farmer-ledger" class="active">📒 Farmers Ledger</a>
+            <a href="/agent/farmer-ledger-summary" class="active">📒 Farmers Ledger</a>
             <a href="/agent/payments">💰 Payment Reports</a>
-            <a href="/agent/payment-transactions">📈 Patment Transactions</a>
+            <a href="/agent/payment-transactions">📈 Payment Transactions</a>
             <a href="">🖥️ Device Status</a>
             <a href="">⚙️ Settings</a>
             <a href="/logout" class="logout">🚪 Logout</a>
@@ -55,7 +55,7 @@ href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
             {{this.farmerId}} - {{this.name}}
         </option>
 
-        <option value="{{this.name}}">
+        <option value="{{this.farmerId}} - {{this.name}}">
             {{this.farmerId}} - {{this.name}}
         </option>
     {{/each}}
@@ -156,20 +156,25 @@ href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
             <!-- 📒 లెడ్జర్ డేటా టేబుల్ (Ledger Table) -->
             <div class="table-responsive">
                 <table class="ledger-table">
-                    <thead>
-                        <tr>
-                            <th>తేదీ (Date)</th>
-                            <th>సెషన్</th>
-                            <th>రకం (Type)</th>
-                            <th>లీటర్లు (Liters)</th>
-                            <th>FAT / SNF</th>
-                            <th>ధర (Rate)</th>
-                            <th>మొత్తం (Gross)</th>
-                            <th>అడ్వాన్స్ కట్</th>
-                            <th>చెల్లింపు (Paid)</th>
-                            <th>బ్యాలెన్స్</th>
-                        </tr>
-                    </thead>
+                    {{#each ledgerEntries}}
+<tr>
+    <td>{{formatDate this.transactionDate}}</td>
+    <td>{{this.transactionType}}</td>
+    <td>{{this.description}}</td>
+
+    <td style="color:#059669;">
+        ₹ {{this.credit}}
+    </td>
+
+    <td style="color:#DC2626;">
+        ₹ {{this.debit}}
+    </td>
+
+    <td style="font-weight:bold;">
+        ₹ {{this.balance}}
+    </td>
+</tr>
+{{/each}}
                     <tbody id="ledgerTableBody">
                         <!-- సర్వర్ సైడ్ రెండరింగ్ (Handlebars/EJS) లేదా క్లయింట్ స్క్రిప్ట్ కోసం లూప్ స్ట్రక్చర్ -->
                         {{#if ledgerEntries}}

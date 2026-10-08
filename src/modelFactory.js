@@ -1,9 +1,9 @@
 const mongoose = require("mongoose");
 
 function createModels(db, schemas) {
-
     return {
 
+       
         Farmer:
             db.models.Farmer ||
             db.model(
@@ -17,6 +17,12 @@ function createModels(db, schemas) {
                 "MilkCollection",
                 schemas.milkCollectionSchema
             ),
+            FarmerLedger:
+    db.models.FarmerLedger ||
+    db.model(
+        "FarmerLedger",
+        schemas.farmerLedgerSchema
+    ),
 
         BaseRate:
             db.models.BaseRate ||

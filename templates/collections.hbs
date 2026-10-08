@@ -7,7 +7,6 @@
     <link rel="stylesheet" href="/collections.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 <script src="/socket.io/socket.io.js"></script>
-
 </head>
 <body>
     <div class="sidebar">
@@ -22,14 +21,14 @@
         <div class="menu" id="sidebarMenu">
             <a href="/collectionagentdashboardmenu">📊 Dashboard</a>
             <a href="/agent/profile">👤 Profile</a>
-            <a href="/agent/farmers">🚜 Farmers</a>
-            <a href="/agent/collections" class="active">🥛 Milk Collection</a>
+            <a href="/farmermanagement">🚜 Farmers</a>
+            <a href="/milkcollection" class="active">🥛 Milk Collection</a>
             <a href="/agent/farmer-ledger">📒 Farmers Ledger</a>
             <a href="/agent/payments">💰 Payment Reports</a>
             <a href="/agent/payment-transactions">📈 Payment Transactions</a>
             <a href="">🖥️ Device Status</a>
             <a href="">⚙️ Settings</a>
-            <a href="/logout" class="logout">🚪 Logout</a>
+            <a href="/collectionagentlogout" class="logout">🚪 Logout</a>
         </div>
     </div>
 
@@ -40,6 +39,19 @@
                 <i class="fa-solid fa-arrow-left"></i> Back to Dashboard
             </a>
         </header>
+        <div class="tenant-info">
+
+    <h3>🏢 {{tenantName}}</h3>
+
+    <p><strong>Tenant ID:</strong> {{tenantId}}</p>
+
+    <p><strong>Collection Center:</strong> {{centerName}}</p>
+
+    <p><strong>Village:</strong> {{village}}</p>
+
+    <p><strong>Agent:</strong> {{agent.name}}</p>
+
+</div>
 
         <div class="card">
             <div class="section-header">
@@ -140,22 +152,29 @@
             <!-- Milk Collection Form -->
             <div id="milkFormCard" class="{{#if collection}}visible{{else}}hidden{{/if}}">
                 {{#if collection}}
-                <form action="/agent/update-collection/{{collection._id}}" method="POST" id="milkCollectionForm">
-                {{else}}
-                <form action="/agent/collections" method="POST" id="milkCollectionForm">
-                {{/if}}
+<form action="/milkcollection/update/{{collection._id}}" method="POST" id="milkCollectionForm">
+{{else}}
+<form action="/milkcollection/create" method="POST" id="milkCollectionForm">
+{{/if}}
+<input type="hidden" name="tenantId" value="{{tenantId}}">
+<input type="hidden" name="tenantName" value="{{tenantName}}">
+<input type="hidden" name="centerName" value="{{centerName}}">
+<input type="hidden" name="village" value="{{village}}">
+<div class="grid-2">
+            <div class="form-group">
+                           <label for="farmerSearch">Search Farmer</label>
+<select name="farmerId" id="farmerId" required class="input-control">
+    <option value="">-- Choose Farmer --</option>
 
-                    <div class="grid-2">
-                        <div class="form-group">
-                            <label for="farmerId">Select Farmer</label>
-                            <select name="farmerId" id="farmerId" required class="input-control">
-                                <option value="">-- Choose Farmer --</option>
-                                {{#each farmers}}
-                                <option value="{{this._id}}" {{#if (eq ../collection.farmerId this._id)}}selected{{/if}}>
-                                    [{{this.farmerId}}] - {{this.name}}
-                                </option>
-                                {{/each}}
-                            </select>
+    {{#each farmers}}
+<option
+    value="{{this._id}}"
+    {{#if (eq ../collection.farmerId this._id)}}selected{{/if}}
+>
+    [{{this.farmerId}}] - {{this.name}}
+</option>
+{{/each}}
+</select>
                         </div>
 
                         <div class="form-group">
@@ -241,6 +260,19 @@
                             >
                         </div>
                     </div>
+                    <!-- NEW -->
+    <div class="form-group">
+        <label for="collectionDate">Collection Date</label>
+        <input
+            type="date"
+            name="collectionDate"
+            id="collectionDate"
+            value="{{#if collection}}{{collection.collectionDate}}{{/if}}"
+            required
+            class="input-control"
+        >
+    </div>
+
 
                     <div class="grid-2 rate-grid">
                         <div class="form-group" id="baseRateGroup">
@@ -320,7 +352,8 @@
                 <table class="data-table history-table">
                     <thead>
                         <tr>
-                            <th>Date</th>
+                        <th>Collection ID</th>
+<th>Date</th>
                             <th>Farmer ID</th>
                             <th>Name</th>
                             <th>Session</th>
@@ -337,10 +370,11 @@
                     <tbody>
                         {{#each collections}}
                         <tr>
-                            <td>{{dateString}}</td>
-                            <td>{{farmerId.farmerId}}</td>
-                            <td>{{farmerId.name}}</td>
-                            <td>{{session}}</td>
+                            <td>{{collectionId}}</td>
+<td>{{dateString}}</td>
+<td>{{farmerCode}}</td>
+<td>{{farmerName}}</td>
+<td>{{session}}</td>
                             <td>{{milkType}}</td>
                             <td>{{liters}}</td>
                             <td>{{fat}}</td>
@@ -348,25 +382,24 @@
                             <td>₹{{totalAmount}}</td>
                             <td>{{readingSource}}</td>
                             <td class="action-buttons">
-                                <a href="/agent/edit-collection/{{_id}}" class="btn-edit">
-                                    ✏️ Edit
+                                <a href="/milkcollection/edit/{{_id}}" class="btn-edit">       ✏️ Edit
                                 </a>
 
                                 <form
-                                    action="/agent/delete-collection/{{_id}}"
-                                    method="POST"
-                                    class="inline-delete-form delete-collection-form"
-                                    data-confirm="Delete this entry?"
-                                >
-                                    <button type="submit" class="btn-delete">
-                                        🗑 Delete
-                                    </button>
-                                </form>
+    action="/milkcollection/delete/{{_id}}"
+    method="GET"
+    class="inline-delete-form delete-collection-form"
+    data-confirm="Delete this entry?"
+>
+    <button type="submit" class="btn-delete">
+        🗑 Delete
+    </button>
+</form>
                             </td>
                         </tr>
                         {{else}}
                         <tr>
-                            <td colspan="11" class="empty-state-cell">
+                           <td colspan="12" class="empty-state-cell">
                                 No milk collection records found.
                             </td>
                         </tr>
@@ -572,9 +605,8 @@
         try {
 
     const data = await safeJsonFetch(
-        `/agent/fat-rate?milkType=${encodeURIComponent(milkType)}&fat=${encodeURIComponent(fat)}`
-    );
-
+    `/milkcollection/fat-rate?milkType=${encodeURIComponent(milkType)}&fat=${encodeURIComponent(fat)}`
+);
     if (data.rate > 0) {
 
         el.rate.value = data.rate;
@@ -608,7 +640,6 @@
         try {
             const milkType = el.rateMilkType.value;
             const data = await safeJsonFetch(`/agent/base-rate/${encodeURIComponent(milkType)}`);
-
             if (el.tsRate) el.tsRate.value = data.tsRate || "";
             if (el.updateFatPrice) el.updateFatPrice.value = data.fatPrice || "";
             if (el.updateSnfPrice) el.updateSnfPrice.value = data.snfPrice || "";
@@ -647,63 +678,80 @@
     }
 
     function validateSlabInputs() {
-        const fatFrom = toNumber(el.fatFrom?.value);
-        const fatTo = toNumber(el.fatTo?.value);
-        const ratePerLiter = toNumber(el.ratePerLiter?.value);
-        const effectiveFrom = el.effectiveFrom?.value || "";
 
-        if (!el.rateMilkType || !effectiveFrom) {
-            alert("Please fill all slab fields.");
-            return false;
-        }
+    const fatFrom = toNumber(el.fatFrom.value);
+    const fatTo = toNumber(el.fatTo.value);
+    const rate = toNumber(el.ratePerLiter.value);
+    const effectiveFrom = el.effectiveFrom.value;
 
-        if (fatFrom < 0 || fatTo < 0 || ratePerLiter < 0) {
-            alert("Values cannot be negative.");
-            return false;
-        }
-
-        if (fatFrom > fatTo) {
-            alert("FAT From cannot be greater than FAT To.");
-            return false;
-        }
-
-        return true;
+    if (!el.rateMilkType.value || !effectiveFrom) {
+        alert("Please select Milk Type and Effective Date.");
+        return false;
     }
+
+    if (fatFrom <= 0 || fatTo <= 0 || rate <= 0) {
+        alert("FAT Range and Rate must be greater than zero.");
+        return false;
+    }
+
+    if (fatFrom > fatTo) {
+        alert("From FAT cannot be greater than To FAT.");
+        return false;
+    }
+
+    return true;
+}
 
     async function saveSlab() {
-        if (!validateSlabInputs()) return;
 
-        const payload = {
-            milkType: el.rateMilkType.value,
-            fatFrom: toNumber(el.fatFrom.value),
-            fatTo: toNumber(el.fatTo.value),
-            rate: toNumber(el.ratePerLiter.value),
-            effectiveFrom: el.effectiveFrom.value
-        };
+    if (!validateSlabInputs()) return;
 
-        if (currentEditingSlabId) {
-            payload.id = currentEditingSlabId;
-        }
+    const payload = {
+        milkType: el.rateMilkType.value,
 
-        try {
-            await safeJsonFetch("/agent/fat-rate", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify(payload)
-            });
+        // Manual FAT Slab Range
+        fromFat: toNumber(el.fatFrom.value),
+        toFat: toNumber(el.fatTo.value),
 
-            alert(currentEditingSlabId ? "FAT slab updated successfully." : "FAT slab saved successfully.");
-            resetSlabForm();
-            await loadFatSlabs();
-            await loadRates();
-        } catch (error) {
-            console.error("Failed to save FAT slab:", error);
-            alert("Failed to save FAT slab.");
-        }
+        // Rate for this slab
+        rate: toNumber(el.ratePerLiter.value),
+
+        // Chart Effective Date
+        effectiveFrom: el.effectiveFrom.value
+    };
+    try {
+
+        const response = await fetch("/rates/fat-chart/create", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(payload)
+        });
+
+        const result = await response.json();
+
+if (!response.ok) {
+    throw new Error(result.message);
+}
+
+alert(result.message);
+
+        alert("FAT Chart created successfully.");
+
+        resetSlabForm();
+
+        await loadFatSlabs();
+        await loadRates();
+
+    } catch (error) {
+
+        console.error("FAT Chart Save Error:", error);
+
+        alert(error.message || "Failed to create FAT Chart.");
+
     }
-
+}
     function resetSlabForm() {
         currentEditingSlabId = null;
         if (el.fatFrom) el.fatFrom.value = "";
@@ -760,9 +808,10 @@
 
         try {
             const milkType = el.rateMilkType.value;
-            const slabs = await safeJsonFetch(`/agent/fat-rates/${encodeURIComponent(milkType)}`);
-
-            el.fatSlabBody.innerHTML = "";
+            const slabs = await safeJsonFetch(
+    `/rates/fat-chart/list?milkType=${encodeURIComponent(milkType)}`
+);
+el.fatSlabBody.innerHTML = "";
 
             if (!Array.isArray(slabs) || slabs.length === 0) {
                 const tr = document.createElement("tr");
@@ -799,26 +848,40 @@
     }
 
     async function deleteSlab(id) {
-        if (!id) return;
 
-        const ok = window.confirm("Delete this FAT slab?");
-        if (!ok) return;
+    if (!id) return;
 
-        try {
-            await safeJsonFetch(`/agent/fat-rate/${encodeURIComponent(id)}`, {
-                method: "DELETE"
-            });
+    const ok = window.confirm("Delete this FAT Slab?");
+    if (!ok) return;
 
-            alert("FAT slab deleted successfully.");
-            resetSlabForm();
-            await loadFatSlabs();
-            await loadRates();
-        } catch (error) {
-            console.error("Failed to delete FAT slab:", error);
-            alert("Failed to delete FAT slab.");
-        }
+    try {
+
+        const result = await safeJsonFetch("/rates/fat-chart/delete", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                slabId: id
+            })
+        });
+
+        alert(result.message);
+
+        resetSlabForm();
+
+        await loadFatSlabs();
+        await loadRates();
+
+    } catch (error) {
+
+        console.error("Failed to delete FAT Slab:", error);
+
+        alert(error.message || "Failed to delete FAT Slab.");
+
     }
 
+}
     function bindDeleteCollectionConfirmations() {
         const forms = document.querySelectorAll(".delete-collection-form");
 
@@ -924,13 +987,36 @@
     }
 
     function bindFarmerSelection() {
-        if (!el.farmerId) return;
+    if (!el.farmerId) return;
 
-        el.farmerId.addEventListener("change", function () {
-            // Existing flow kept as-is
+    const searchBox = document.getElementById("farmerSearch");
+    if (!searchBox) return;
+
+    // Save all original options
+    const allOptions = Array.from(el.farmerId.options);
+
+    searchBox.addEventListener("input", function () {
+        const keyword = this.value.toLowerCase().trim();
+
+        // Clear dropdown
+        el.farmerId.innerHTML = "";
+
+        // Always keep default option
+        el.farmerId.appendChild(allOptions[0].cloneNode(true));
+
+        // Add matching farmers
+        allOptions.slice(1).forEach(option => {
+            if (option.text.toLowerCase().includes(keyword)) {
+                el.farmerId.appendChild(option.cloneNode(true));
+            }
         });
-    }
 
+        // Automatically select first matching farmer
+        if (el.farmerId.options.length > 1) {
+            el.farmerId.selectedIndex = 1;
+        }
+    });
+}
     function initSocket() {
         if (typeof io === "undefined") return;
 

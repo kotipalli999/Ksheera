@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Admin Login</title>
+    <link rel="stylesheet" href="/adminlogin.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+</head>
+<body>
+
+<div class="container">
+
+    <!-- Left Side Image -->
+    <div class="image-section">
+        <div class="overlay">
+            <h1>Admin Panel</h1>
+            <p>Secure Access to Dashboard</p>
+        </div>
+    </div>
+
+    <!-- Login Form -->
+    <div class="form-section">
+        <div class="form-box">
+            <h2>Admin Login</h2>
+
+            <form action="/super-admin/login" method="POST">
+                <div class="input-group">
+                    <label>Email</label>
+                    <input
+    type="email"
+    name="email"
+    placeholder="Enter your email"
+    required
+></div>
+
+                <div class="input-group password-group">
+                    <label>Password</label>
+                    <input
+    type="password"
+    name="password"
+    id="password"
+    placeholder="Enter your password"
+    required
+>
+                    <i class="fas fa-eye toggle-password" onclick="togglePassword()"></i>
+                </div>
+
+                <div class="extra-options">
+                    <a href="#" class="forgot">Forgot Password?</a>
+                </div>
+                <div id="error-message" class="error-message"></div>
+
+                <button type="submit" class="login-btn">Login</button>
+            </form>
+        </div>
+    </div>
+
+</div>
+
+<script>
+function togglePassword() {
+    const password = document.getElementById("password");
+    password.type = password.type === "password" ? "text" : "password";
+}
+</script>
+
+</body>
+</html>

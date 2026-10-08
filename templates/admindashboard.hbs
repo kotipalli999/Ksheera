@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ksheera Super Admin Dashboard</title>
+
+    <link rel="stylesheet" href="/admindashboard.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.0/css/all.min.css">
+</head>
+<body>
+
+<!-- ================= Sidebar ================= -->
+
+<aside class="sidebar">
+
+    <div class="logo">
+        <i class="fa-solid fa-cow"></i>
+        <span>Ksheera</span>
+    </div>
+
+    <nav>
+
+        <a href="/admin/dashboard" class="nav-item active">
+            <i class="fas fa-gauge-high"></i>
+            Dashboard
+        </a>
+
+        <a href="/admin/tenants" class="nav-item">
+            <i class="fas fa-building"></i>
+            Dairy Tenants
+        </a>
+
+        <a href="/admin/subscriptions" class="nav-item">
+            <i class="fas fa-crown"></i>
+            Subscriptions
+        </a>
+
+        <a href="/admin/reports" class="nav-item">
+            <i class="fas fa-chart-line"></i>
+            Reports
+        </a>
+
+        <a href="/admin/settings" class="nav-item">
+            <i class="fas fa-gear"></i>
+            Settings
+        </a>
+
+        <a href="/admin/logout" class="nav-item logout">
+            <i class="fas fa-sign-out-alt"></i>
+            Logout
+        </a>
+
+    </nav>
+
+    <div class="sidebar-footer">
+        Logged in as
+        <strong>{{admin.name}}</strong>
+    </div>
+
+</aside>
+
+<!-- ================= Main ================= -->
+
+<main class="main">
+
+    <!-- Top Header -->
+
+    <div class="topbar">
+
+        <div>
+            <h1>Welcome, {{admin.name}}</h1>
+            <p>Ksheera Multi-Tenant Dairy Management</p>
+        </div>
+
+        <button class="btn-primary" id="openModalBtn">
+            <i class="fa fa-plus"></i>
+            Add Dairy Tenant
+        </button>
+
+    </div>
+
+    <!-- Dashboard Cards -->
+
+    <div class="stats-grid">
+
+        <div class="stat-card blue">
+            <i class="fa-solid fa-building stat-icon"></i>
+            <span>Total Dairies</span>
+            <h2>{{dashboard.totalTenants}}</h2>
+        </div>
+
+        <div class="stat-card green">
+            <i class="fa-solid fa-users stat-icon"></i>
+            <span>Total Farmers</span>
+            <h2>{{dashboard.totalFarmers}}</h2>
+        </div>
+
+        <div class="stat-card cyan">
+            <i class="fa-solid fa-droplet stat-icon"></i>
+            <span>Today's Milk Collection</span>
+            <h2>{{dashboard.todayMilk}} L</h2>
+        </div>
+
+        <div class="stat-card orange">
+            <i class="fa-solid fa-indian-rupee-sign stat-icon"></i>
+            <span>Today's Revenue</span>
+            <h2>₹{{dashboard.todayRevenue}}</h2>
+        </div>
+
+    </div>
+
+    <!-- Dairy Tenants Table -->
+
+    <div class="section-header">
+
+        <h2>
+            <i class="fa-solid fa-building"></i>
+            Dairy Tenant Management
+        </h2>
+
+        <div class="search-box">
+            <input type="text" id="searchInput" placeholder="Search dairy name...">
+        </div>
+
+    </div>
+
+    <div class="table-wrapper">
+
+    <table>
+
+        <thead>
+
+            <tr>
+                <th>Dairy Name</th>
+                <th>Tenant ID</th>
+                <th>Agent ID</th>
+                <th>Collection Agent</th>
+                <th>Username</th>
+                <th>Email</th>
+                <th>Mobile</th>
+                <th>Collection Center</th>
+                <th>Village</th>
+                <th>Plan</th>
+                <th>Status</th>
+                <th>Actions</th>
+            </tr>
+
+        </thead>
+
+        <tbody>
+
+{{#each tenants}}
+
+<tr>
+
+    <!-- Dairy Details -->
+    <td><strong>{{tenantName}}</strong></td>
+
+    <td>{{tenantId}}</td>
+
+    <!-- Collection Agent Details -->
+    <td>{{agentId}}</td>
+
+    <td>{{name}}</td>
+
+    <td>{{username}}</td>
+
+    <td>{{email}}</td>
+
+    <td>{{mobile}}</td>
+
+    <td>{{centerName}}</td>
+
+    <td>{{village}}</td>
+
+    <!-- Subscription Plan -->
+    <td>
+    <span class="badge {{plan}}">
+        {{plan}}
+    </span>
+</td>
+    <!-- Status -->
+    <td>
+        <span class="status {{status}}">
+            {{status}}
+        </span>
+    </td>
+
+    <!-- Actions -->
+    <td class="tenant-actions">
+
+        <a href="/admin/tenant/{{_id}}" class="action" title="View Tenant">
+            <i class="fa fa-eye"></i>
+        </a>
+
+        <a href="/admin/tenant/edit/{{_id}}" class="action" title="Edit Tenant">
+            <i class="fa fa-pen"></i>
+        </a>
+
+        <a href="/admin/collectionagent/reset/{{_id}}" class="action" title="Reset Password">
+            <i class="fa fa-key"></i>
+        </a>
+
+        <a href="/admin/collectionagent/status/{{_id}}" class="action" title="Change Status">
+            <i class="fa fa-user-check"></i>
+        </a>
+
+        <a href="/admin/tenant/delete/{{_id}}" class="action delete" title="Delete Tenant">
+            <i class="fa fa-trash"></i>
+        </a>
+
+    </td>
+
+</tr>
+
+{{/each}}
+
+</tbody>
+
+    </table>
+
+</div>
+    <!-- Latest Activity -->
+
+    <div class="activity-section">
+
+        <h2>Recent Dairy Registrations</h2>
+
+        <div class="activity-list">
+
+            {{#each latestTenants}}
+
+            <div class="activity-card">
+
+    <div>
+        <h4>{{tenantName}}</h4>
+        <p>{{centerName}} • {{village}}</p>
+       <small>{{formatDate createdAt}}</small>
+    </div>
+
+    <span class="badge {{status}}">
+    {{status}}
+</span>
+</div>
+            {{/each}}
+
+        </div>
+
+    </div>
+
+</main>
+
+<!-- ================= Modal ================= -->
+
+<div class="modal-overlay" id="tenantModal">
+
+    <div class="modal-card">
+
+        <h2>Create Dairy Tenant</h2>
+
+        <form action="/admin/tenant/create" method="POST">
+
+            <!-- ===================================================== -->
+            <!-- 🏢 DAIRY (TENANT) INFORMATION -->
+            <!-- ===================================================== -->
+
+            <h3 class="form-section">Dairy Information</h3>
+
+            <input
+                type="text"
+                name="tenantName"
+                placeholder="Dairy Name"
+                required
+            >
+
+            <input
+                type="text"
+                name="ownerName"
+                placeholder="Owner Name"
+                required
+            >
+
+            <!-- Owner Email -->
+<input
+    type="email"
+    name="ownerEmail"
+    placeholder="Owner Email"
+    required
+>
+
+<!-- Owner Mobile -->
+<input
+    type="tel"
+    name="ownerMobile"
+    placeholder="Owner Mobile Number"
+    pattern="[0-9]{10}"
+    maxlength="10"
+    required
+>
+            <input
+                type="text"
+                name="district"
+                placeholder="District"
+                required
+            >
+
+            <input
+                type="text"
+                name="mandal"
+                placeholder="Mandal"
+                required
+            >
+
+            <input
+                type="text"
+                name="village"
+                placeholder="Village"
+                required
+            >
+
+            <!-- Subscription Plan -->
+
+            <select name="plan" required>
+                <option value="">Select Subscription Plan</option>
+                <option value="Basic">Basic</option>
+                <option value="Premium">Premium</option>
+                <option value="Enterprise">Enterprise</option>
+            </select>
+
+            <hr>
+
+            <!-- ===================================================== -->
+            <!-- 👤 COLLECTION AGENT INFORMATION -->
+            <!-- ===================================================== -->
+
+            <h3 class="form-section">Collection Agent Information</h3>
+
+            <input
+                type="text"
+                name="agentName"
+                placeholder="Collection Agent Name"
+                required
+            >
+
+            <input
+                type="text"
+                name="username"
+                placeholder="Username"
+                required
+            >
+
+            <input
+                type="email"
+                name="agentEmail"
+                placeholder="Collection Agent Email"
+                required
+            >
+
+            <input
+                type="tel"
+                name="agentMobile"
+                placeholder="Collection Agent Mobile Number"
+                pattern="[0-9]{10}"
+                maxlength="10"
+                required
+            >
+
+            <input
+                type="password"
+                name="password"
+                placeholder="Temporary Password"
+                minlength="6"
+                required
+            >
+
+            <input
+                type="text"
+                name="centerName"
+                placeholder="Milk Collection Center Name"
+                required
+            >
+
+            <hr>
+
+            <!-- ===================================================== -->
+            <!-- ⚙️ ACCOUNT SETTINGS -->
+            <!-- ===================================================== -->
+
+            <h3 class="form-section">Account Settings</h3>
+
+            <!-- Collection Agent Account Status -->
+
+            <select name="status" required>
+                <option value="Active" selected>Active</option>
+                <option value="Inactive">Inactive</option>
+                <option value="Blocked">Blocked</option>
+            </select>
+
+            <!-- SaaS Subscription Status -->
+
+            <select name="subscriptionStatus" required>
+                <option value="Trial" selected>Trial</option>
+                <option value="Active">Active</option>
+                <option value="Expired">Expired</option>
+                <option value="Suspended">Suspended</option>
+            </select>
+
+            <!-- ===================================================== -->
+            <!-- BUTTONS -->
+            <!-- ===================================================== -->
+
+            <div class="modal-actions">
+
+                <button type="button" id="closeModalBtn">
+                    Cancel
+                </button>
+
+                <button type="submit">
+                    Create Dairy Tenant
+                </button>
+
+            </div>
+
+        </form>
+
+    </div>
+
+</div>
+<script>
+(function () {
+
+    const modal = document.getElementById("tenantModal");
+    const openBtn = document.getElementById("openModalBtn");
+    const closeBtn = document.getElementById("closeModalBtn");
+    const tenantForm = modal ? modal.querySelector("form") : null;
+
+    // ============================================================
+    // OPEN MODAL
+    // ============================================================
+
+    function openModal() {
+        if (modal) modal.classList.add("open-modal");
+    }
+
+    // ============================================================
+    // CLOSE MODAL
+    // ============================================================
+
+    function closeModal() {
+        if (modal) {
+            modal.classList.remove("open-modal");
+
+            // Clear form whenever modal closes
+            if (tenantForm) tenantForm.reset();
+        }
+    }
+
+    // Open Modal
+    if (openBtn) {
+        openBtn.addEventListener("click", openModal);
+    }
+
+    // Close Modal
+    if (closeBtn) {
+        closeBtn.addEventListener("click", closeModal);
+    }
+
+    // Close when clicking outside modal
+    if (modal) {
+        modal.addEventListener("click", function (e) {
+            if (e.target === modal) {
+                closeModal();
+            }
+        });
+    }
+
+    // Close with ESC key
+    document.addEventListener("keydown", function (e) {
+        if (
+            e.key === "Escape" &&
+            modal &&
+            modal.classList.contains("open-modal")
+        ) {
+            closeModal();
+        }
+    });
+
+    // ============================================================
+    // SEARCH DAIRY TENANTS
+    // ============================================================
+
+    const searchInput = document.getElementById("searchInput");
+
+    if (searchInput) {
+        searchInput.addEventListener("keyup", function () {
+
+            const filter = this.value.toLowerCase();
+            const rows = document.querySelectorAll(".table-wrapper tbody tr");
+
+            rows.forEach((row) => {
+
+                const rowText = row.textContent.toLowerCase();
+
+                row.style.display = rowText.includes(filter) ? "" : "none";
+
+            });
+
+        });
+    }
+
+    // ============================================================
+    // CONFIRM DELETE TENANT
+    // ============================================================
+
+    document.querySelectorAll(".action.delete").forEach((link) => {
+
+        link.addEventListener("click", function (e) {
+
+            const tenantName =
+                this.dataset.tenant || "this dairy tenant";
+
+            const confirmDelete = confirm(
+                `Are you sure you want to delete "${tenantName}"?\n\nThis action cannot be undone.`
+            );
+
+            if (!confirmDelete) {
+                e.preventDefault();
+            }
+
+        });
+
+    });
+
+    console.log("✅ Ksheera SaaS Dashboard Loaded Successfully");
+
+})();
+</script>
+
+</body>
+</html>

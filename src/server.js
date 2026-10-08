@@ -1,3 +1,14 @@
+require("dotenv").config();
+
+const mongoose = require("mongoose");
+
+mongoose.connect(process.env.MONGODB_URI)
+  .then(() => {
+    console.log("MongoDB Atlas Connected Successfully");
+  })
+  .catch((err) => {
+    console.log("MongoDB Connection Error:", err);
+  });
 const express = require("express");
 const path = require("path");
 const http = require("http");
@@ -5,11 +16,15 @@ const bcrypt = require("bcrypt");
 const multer = require("multer");
 const hbs = require("hbs");
 const session = require("express-session");
+const tenantMiddleware = require("./middleware/tenantMiddleware");
+// ✅ ADD THIS LINE
+const schemas = require("./schemas");
 const { Server } = require("socket.io");
 
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
+
 
 const { setIo } = require("./socketService");
 setIo(io);
@@ -41,6 +56,7 @@ app.use(
     saveUninitialized: false
   })
 );
+app.use(tenantMiddleware);
 
 /* Tenant Middleware - MUST be after session */
 app.use(tenantDb);
@@ -92,6 +108,15 @@ app.engine("hbs", hbs.__express);
 hbs.registerPartials(templatesPath);
 
 app.use(express.static(path.join(__dirname, "../public")));
+hbs.registerHelper("formatDate", function(date) {
+    if (!date) return "";
+
+    return new Date(date).toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric"
+    });
+});
 
 // ==========================================
 // 🚀 ROUTES SECTION
@@ -127,65 +152,108 @@ app.get("/farmerforgotpassword", (req, res) => {
 app.get("/collectionagentforgotpassword", (req, res) => {
   res.render("collectionagentforgotpassword");
 });
-
+app.get("/adminlogin", (req, res) => {
+    res.render("adminlogin");
+});
+app.get("/super-admin/login", (req, res) => {
+    res.render("adminlogin");
+});
 /* ========================================================
    AUTHENTICATION ROUTES (Tenant-aware)
    ======================================================== */
 
 /* Collection Agent Login */
 /* Collection Agent Login */
+// ==========================================================
+// COLLECTION AGENT LOGIN (Ksheera SaaS Production)
+// ==========================================================
+
 app.post("/collectionagentlogin", async (req, res) => {
-  try {
-    const { username, password } = req.body;
 
-    /*
-     * Login happens BEFORE tenant is known.
-     * Therefore use the global CollectionAgent only
-     * to identify the tenant database.
-     */
-    const { CollectionAgent } = require("./mongodb");
+    try {
 
-    const agent = await CollectionAgent.findOne({
-      username: username.trim()
-    });
+        // Accept Username OR Email
+        const { username, password } = req.body;
 
-    if (!agent) {
-      return res.send("Invalid Username");
+        const loginId = username.trim().toLowerCase();
+
+        /*
+         * Login happens BEFORE tenant is known.
+         * Use master CollectionAgent collection.
+         */
+        // ==========================================================
+// KSHEERA MASTER MODELS
+// ==========================================================
+
+const {
+    CollectionAgent,
+    Counter,
+    getTenantConnection
+} = require("./mongodb");
+        const agent = await CollectionAgent.findOne({
+            $or: [
+                { username: loginId },
+                { email: loginId }
+            ]
+        });
+
+        // User not found
+        if (!agent) {
+            return res.send("Invalid Username or Email");
+        }
+
+        // Account status check
+        if (agent.status !== "Active") {
+            return res.send("Your account is Inactive or Blocked. Contact Super Admin.");
+        }
+
+        // Password verification
+        const isMatch = await bcrypt.compare(password, agent.password);
+
+        if (!isMatch) {
+            return res.send("Invalid Password");
+        }
+
+        // Update login time
+        agent.lastLoginAt = new Date();
+        await agent.save();
+
+        // ================= SESSION =================
+
+        req.session.agent = agent._id;
+
+        req.session.agentId = agent.agentId;
+
+        req.session.agentName = agent.name;
+
+        req.session.tenantId = agent.tenantId;
+
+        req.session.databaseName = agent.databaseName;
+
+        req.session.centerName = agent.centerName;
+
+        req.session.role = agent.role;
+
+        console.log("======================================");
+        console.log("Collection Agent Login Success");
+        console.log("Agent ID :", agent.agentId);
+        console.log("Agent :", agent.name);
+        console.log("Tenant ID :", agent.tenantId);
+        console.log("Database :", agent.databaseName);
+        console.log("======================================");
+
+        // Redirect to Collection Agent Dashboard
+        return res.redirect("/collectionagentdashboardmenu");
+
+    } catch (error) {
+
+        console.log("Collection Agent Login Error :", error);
+
+        return res.status(500).send("Server Error");
+
     }
 
-    const isMatch = await bcrypt.compare(
-      password,
-      agent.password
-    );
-
-    if (!isMatch) {
-      return res.send("Invalid Password");
-    }
-
-    console.log("Agent Found:", agent.username);
-    console.log("Database Name:", agent.databaseName);
-
-    /*
-     * Save tenant information in session
-     */
-    req.session.agent = agent._id;
-    req.session.databaseName = agent.databaseName;
-
-    console.log(
-      "Session Saved DB:",
-      req.session.databaseName
-    );
-
-    res.redirect("/collectionagentdashboardmenu");
-
-  } catch (error) {
-
-    console.log(error);
-    res.status(500).send("Server Error");
-
-  }
 });
-
 
 /* Collection Agent Signup */
 app.post("/collectionagentsignup", async (req, res) => {
@@ -412,7 +480,102 @@ app.post("/farmerresetpassword/:id", async (req, res) => {
     res.status(500).send("Server Error");
   }
 });
+/*super admin login*/
+/* ========================================================
+   SUPER ADMIN PROTECTED ROUTES
+   ======================================================== */
 
+// Super Admin Authentication Middleware
+function isSuperAdminLoggedIn(req, res, next) {
+
+    if (!req.session.superAdmin) {
+        return res.redirect("/super-admin/login");
+    }
+
+    next();
+}
+
+/* ========================================================
+   SUPER ADMIN DASHBOARD
+   ======================================================== */
+
+app.get("/super-admin/dashboard", isSuperAdminLoggedIn, (req, res) => {
+    res.render("admindashboard", {
+        admin: {
+            id: req.session.superAdmin.id,
+            name: req.session.superAdmin.name,
+            email: req.session.superAdmin.email,
+            role: req.session.superAdmin.role
+        }
+    });
+});
+// Super Admin / Collection Admin Login
+/* ========================================================
+   SUPER ADMIN LOGIN
+   ======================================================== */
+
+/* ========================================================
+   SUPER ADMIN LOGIN
+   ======================================================== */
+
+app.post("/super-admin/login", async (req, res) => {
+    try {
+        const { email, password } = req.body;
+
+        // Master Super Admin database
+        const masterDB = mongoose.connection.useDb("superadmin", {
+            useCache: true
+        });
+
+        const SuperAdmin =
+            masterDB.models.SuperAdmin ||
+            masterDB.model("SuperAdmin", schemas.superAdminSchema);
+
+        const admin = await SuperAdmin.findOne({
+            email: email.trim().toLowerCase(),
+            status: "Active"
+        });
+
+        console.log("Login Email:", email);
+        console.log("Admin Found:", admin);
+
+        if (!admin) {
+            return res.send(`
+                <script>
+                    alert("Invalid Email");
+                    window.location.href="/super-admin/login";
+                </script>
+            `);
+        }
+
+        const isMatch = await bcrypt.compare(password, admin.password);
+
+        if (!isMatch) {
+            return res.send(`
+                <script>
+                    alert("Invalid Password");
+                    window.location.href="/super-admin/login";
+                </script>
+            `);
+        }
+
+        req.session.superAdmin = {
+            id: admin._id,
+            superAdminId: admin.superAdminId,
+            name: admin.name,
+            email: admin.email,
+            role: admin.role
+        };
+
+        console.log("Super Admin Logged In:", admin.email);
+
+        res.redirect("/super-admin/dashboard");
+
+    } catch (error) {
+        console.log("Super Admin Login Error:", error);
+        res.status(500).send("Server Error");
+    }
+});
 /* ========================================================
    COLLECTION AGENT PROTECTED ROUTES
    ======================================================== */
@@ -465,7 +628,13 @@ const { CollectionAgent } = require("./mongodb");
     // Session-wise statistics
     const morningStats = await MilkCollection.aggregate([
       {
-        $match: { session: "Morning" }
+        $match: {
+    session: "Morning",
+    createdAt: {
+        $gte: startOfToday,
+        $lte: endOfToday
+    }
+}
       },
       {
         $group: {
@@ -478,20 +647,42 @@ const { CollectionAgent } = require("./mongodb");
     ]);
     console.log("Step 4");
 
-    const stats = await MilkCollection.aggregate([
-      {
-        $group: {
-          _id: null,
-          totalMilk: { $sum: "$liters" },
-          totalAmount: { $sum: "$totalAmount" }
-        }
+    // ======================================================
+// TODAY'S TOTAL MILK & AMOUNT (Tenant Database)
+// ======================================================
+
+const stats = await MilkCollection.aggregate([
+  {
+    $match: {
+      createdAt: {
+        $gte: startOfToday,
+        $lte: endOfToday
       }
-    ]);
-    console.log("Step 5");
+    }
+  },
+  {
+    $group: {
+      _id: null,
+      totalMilk: {
+        $sum: "$liters"
+      },
+      totalAmount: {
+        $sum: "$totalAmount"
+      }
+    }
+  }
+]);
+console.log("Step 5");
 
     const eveningStats = await MilkCollection.aggregate([
       {
-        $match: { session: "Evening" }
+        $match: {
+    session: "Evening",
+    createdAt: {
+        $gte: startOfToday,
+        $lte: endOfToday
+    }
+}
       },
       {
         $group: {
@@ -505,17 +696,66 @@ const { CollectionAgent } = require("./mongodb");
     console.log("Step 6");
 
     const dashboardData = {
-      totalFarmers: totalFarmersCount,
-      agent: agentDetails,
-      totalMilk: stats && stats[0] ? stats[0].totalMilk.toFixed(2) : "0.00",
-      totalAmount: stats && stats[0] ? stats[0].totalAmount.toFixed(2) : "0.00",
-      morningMilk: morningStats && morningStats[0] ? morningStats[0].milk.toFixed(2) : "0.00",
-      morningAmount: morningStats && morningStats[0] ? morningStats[0].amount.toFixed(2) : "0.00",
-      morningFarmers: morningStats && morningStats[0] ? morningStats[0].farmersCount.length : 0,
-      eveningMilk: eveningStats && eveningStats[0] ? eveningStats[0].milk.toFixed(2) : "0.00",
-      eveningAmount: eveningStats && eveningStats[0] ? eveningStats[0].amount.toFixed(2) : "0.00",
-      eveningFarmers: eveningStats && eveningStats[0] ? eveningStats[0].farmersCount.length : 0
-    };
+
+    // ======================================================
+    // TENANT DETAILS (NEW)
+    // ======================================================
+    tenantName: agentDetails.tenantName,
+    tenantId: agentDetails.tenantId,
+    centerName: agentDetails.centerName,
+    village: agentDetails.village,
+
+    // ======================================================
+    // COLLECTION AGENT DETAILS
+    // ======================================================
+    agent: agentDetails,
+
+    // ======================================================
+    // DASHBOARD STATISTICS
+    // ======================================================
+    totalFarmers: totalFarmersCount,
+
+    totalMilk:
+        stats && stats[0]
+            ? stats[0].totalMilk.toFixed(2)
+            : "0.00",
+
+    totalAmount:
+        stats && stats[0]
+            ? stats[0].totalAmount.toFixed(2)
+            : "0.00",
+
+    morningMilk:
+        morningStats && morningStats[0]
+            ? morningStats[0].milk.toFixed(2)
+            : "0.00",
+
+    morningAmount:
+        morningStats && morningStats[0]
+            ? morningStats[0].amount.toFixed(2)
+            : "0.00",
+
+    morningFarmers:
+        morningStats && morningStats[0]
+            ? morningStats[0].farmersCount.length
+            : 0,
+
+    eveningMilk:
+        eveningStats && eveningStats[0]
+            ? eveningStats[0].milk.toFixed(2)
+            : "0.00",
+
+    eveningAmount:
+        eveningStats && eveningStats[0]
+            ? eveningStats[0].amount.toFixed(2)
+            : "0.00",
+
+    eveningFarmers:
+        eveningStats && eveningStats[0]
+            ? eveningStats[0].farmersCount.length
+            : 0
+
+};
 
     res.render("collectionagentdashboardmenu", dashboardData);
     console.log("Step 7");
@@ -523,6 +763,788 @@ const { CollectionAgent } = require("./mongodb");
     console.log(error);
     res.status(500).send("Dashboard Error");
   }
+});
+//data per tenant relating farmer routes//
+// ==========================================================
+// COLLECTION AGENT → FARMER MANAGEMENT PAGE
+// ==========================================================
+
+app.get("/farmermanagement", isAgentLoggedIn, async (req, res) => {
+
+    try {
+
+        const { Farmer } = req.models;
+        const { CollectionAgent } = require("./mongodb");
+
+        const agent = await CollectionAgent
+            .findById(req.session.agent)
+            .lean();
+
+        const farmers = await Farmer.find()
+            .sort({ createdAt: -1 })
+            .lean();
+
+        res.render("farmer", {
+
+            agent,
+
+            tenantName: agent.tenantName,
+            tenantId: agent.tenantId,
+            centerName: agent.centerName,
+            village: agent.village,
+
+            totalFarmers: farmers.length,
+
+            farmers
+
+        });
+
+    } catch (error) {
+
+        console.log("Farmer Dashboard Error:", error);
+
+        res.status(500).send("Farmer Dashboard Error");
+
+    }
+
+});
+// ==========================================================
+// COLLECTION AGENT → CREATE FARMER
+// ==========================================================
+
+app.post("/farmer/create", isAgentLoggedIn, async (req, res) => {
+
+    try {
+
+        const { Farmer } = req.models;
+
+        const {
+            farmerName,
+            mobile,
+            village,
+            gender,
+            cattleType
+        } = req.body;
+
+        // Duplicate Mobile Check
+        const farmerExists = await Farmer.findOne({
+            mobile: mobile.trim()
+        });
+
+        if (farmerExists) {
+            return res.send("Farmer Mobile Already Exists.");
+        }
+
+        const newFarmer = new Farmer({
+
+            farmerName: farmerName.trim(),
+
+            mobile: mobile.trim(),
+
+            village: village.trim(),
+
+            gender,
+
+            cattleType
+
+        });
+
+        await newFarmer.save();
+
+        console.log("Farmer Created:", farmerName);
+
+        res.redirect("/farmermanagement");
+
+    } catch (error) {
+
+        console.log("Create Farmer Error:", error);
+
+        res.status(500).send("Unable To Create Farmer");
+
+    }
+
+});
+// ==========================================================
+// COLLECTION AGENT → EDIT FARMER PAGE
+// ==========================================================
+
+app.get("/farmer/edit/:id", isAgentLoggedIn, async (req, res) => {
+
+    try {
+
+        const { Farmer } = req.models;
+
+        const farmer = await Farmer.findById(req.params.id).lean();
+
+        if (!farmer) {
+            return res.send("Farmer Not Found.");
+        }
+
+        res.render("editfarmer", {
+
+            farmer
+
+        });
+
+    } catch (error) {
+
+        console.log("Edit Farmer Error:", error);
+
+        res.status(500).send("Edit Farmer Error");
+
+    }
+
+});
+// ==========================================================
+// COLLECTION AGENT → UPDATE FARMER
+// ==========================================================
+
+app.post("/farmer/update/:id", isAgentLoggedIn, async (req, res) => {
+
+    try {
+
+        const { Farmer } = req.models;
+
+        const {
+            farmerName,
+            mobile,
+            village,
+            gender,
+            cattleType
+        } = req.body;
+
+        await Farmer.findByIdAndUpdate(
+            req.params.id,
+            {
+
+                farmerName: farmerName.trim(),
+
+                mobile: mobile.trim(),
+
+                village: village.trim(),
+
+                gender,
+
+                cattleType
+
+            },
+            { new: true }
+        );
+
+        res.redirect("/farmermanagement");
+
+    } catch (error) {
+
+        console.log("Update Farmer Error:", error);
+
+        res.status(500).send("Update Farmer Error");
+
+    }
+
+});
+// ==========================================================
+// COLLECTION AGENT → DELETE FARMER
+// ==========================================================
+
+app.get("/farmer/delete/:id", isAgentLoggedIn, async (req, res) => {
+
+    try {
+
+        const { Farmer } = req.models;
+
+        await Farmer.findByIdAndDelete(req.params.id);
+
+        res.redirect("/farmermanagement");
+
+    } catch (error) {
+
+        console.log("Delete Farmer Error:", error);
+
+        res.status(500).send("Delete Farmer Error");
+
+    }
+
+});
+// ==========================================================
+// COLLECTION AGENT → SEARCH FARMER
+// ==========================================================
+
+app.get("/farmer/search", isAgentLoggedIn, async (req, res) => {
+
+    try {
+
+        const { Farmer } = req.models;
+        const { CollectionAgent } = require("./mongodb");
+
+        const agent = await CollectionAgent
+            .findById(req.session.agent)
+            .lean();
+
+        const keyword = req.query.keyword || "";
+
+        const farmers = await Farmer.find({
+
+            $or: [
+
+                {
+                    farmerName: {
+                        $regex: keyword,
+                        $options: "i"
+                    }
+                },
+
+                {
+                    mobile: {
+                        $regex: keyword,
+                        $options: "i"
+                    }
+                },
+
+                {
+                    village: {
+                        $regex: keyword,
+                        $options: "i"
+                    }
+                }
+
+            ]
+
+        }).lean();
+
+        res.render("farmermanagement", {
+
+            agent,
+
+            tenantName: agent.tenantName,
+            tenantId: agent.tenantId,
+            centerName: agent.centerName,
+            village: agent.village,
+
+            totalFarmers: farmers.length,
+
+            farmers,
+
+            search: keyword
+
+        });
+
+    } catch (error) {
+
+        console.log("Search Farmer Error:", error);
+
+        res.status(500).send("Search Farmer Error");
+
+    }
+
+});
+//milk collection routes for renant database//
+// ==========================================================
+// COLLECTION AGENT → MILK COLLECTION DASHBOARD
+// ==========================================================
+
+// ==========================================================
+// COLLECTION AGENT → MILK COLLECTION DASHBOARD
+// ==========================================================
+
+app.get("/milkcollection", isAgentLoggedIn, async (req, res) => {
+
+    try {
+
+        const { Farmer, MilkCollection } = req.models;
+        const { CollectionAgent } = require("./mongodb");
+
+        // Logged-in Collection Agent (Master DB)
+        const agent = await CollectionAgent
+            .findById(req.session.agent)
+            .lean();
+
+        // Farmer Dropdown (Tenant DB)
+        const farmers = await Farmer.find()
+            .sort({ name: 1 }) // or farmerName if your Farmer schema uses that field
+            .lean();
+
+        // Today's Date
+        const startOfToday = new Date();
+        startOfToday.setHours(0, 0, 0, 0);
+
+        const endOfToday = new Date();
+        endOfToday.setHours(23, 59, 59, 999);
+
+        // Today's Milk Collections
+        const collections = await MilkCollection.find({
+            createdAt: {
+                $gte: startOfToday,
+                $lte: endOfToday
+            }
+        })
+        .sort({ createdAt: -1 })
+        .lean();
+
+        // ======================================================
+        // TODAY'S DASHBOARD SUMMARY
+        // ======================================================
+
+        const dashboard = await MilkCollection.aggregate([
+            {
+                $match: {
+                    createdAt: {
+                        $gte: startOfToday,
+                        $lte: endOfToday
+                    }
+                }
+            },
+            {
+                $group: {
+                    _id: null,
+                    totalMilk: { $sum: "$liters" },
+                    totalAmount: { $sum: "$totalAmount" },
+                    totalEntries: { $sum: 1 }
+                }
+            }
+        ]);
+
+        // ======================================================
+        // RENDER PAGE
+        // ======================================================
+
+        res.render("collections", {
+            // Logged-in Agent Details
+            agent,
+
+            tenantName: agent.tenantName,
+            tenantId: agent.tenantId,
+            centerName: agent.centerName,
+            village: agent.village,
+
+            // Farmer Dropdown
+            farmers,
+
+            // Today's Collection History
+            collections,
+
+            // Dashboard Cards
+            dashboard: dashboard[0] || {
+                totalMilk: 0,
+                totalAmount: 0,
+                totalEntries: 0
+            }
+
+        });
+
+    } catch (error) {
+
+        console.log("Milk Collection Dashboard Error:", error);
+
+        res.status(500).send("Milk Collection Dashboard Error");
+
+    }
+
+});
+// ==========================================================
+// COLLECTION AGENT → CREATE MILK COLLECTION ENTRY
+// ==========================================================
+
+app.post("/milkcollection/create", isAgentLoggedIn, async (req, res) => {
+
+    try {
+
+        const { Farmer, MilkCollection, FarmerLedger } = req.models;
+
+        const {
+    farmerId,
+    session,
+    milkType,
+    readingSource,
+    calcMethod,
+    liters,
+    fat,
+    snf,
+    rate,
+    fatPrice,
+    snfPrice
+} = req.body;
+        // Farmer Validation
+        const farmer = await Farmer.findById(farmerId);
+
+        if (!farmer) {
+            return res.send("Farmer Not Found.");
+        }
+
+        // Amount Calculation
+        const totalAmount =
+            Number(liters) * Number(rate);
+
+        // Save Milk Entry
+        const newCollection = new MilkCollection({
+
+    // ============================================
+    // Collection Agent (Logged-in Tenant Agent)
+    // ============================================
+    collectionAgent: req.session.agent,
+
+    // ============================================
+    // Farmer Snapshot
+    // ============================================
+    farmerId: farmer._id,
+
+    // Farmer auto ID (FR-000001 etc.)
+    farmerCode: farmer.farmerId,
+
+    // Farmer Name
+    farmerName: farmer.name,
+
+    // Farmer Village
+    village: farmer.village,
+
+    // ============================================
+    // Milk Collection Details
+    // ============================================
+    session,
+
+    milkType,
+
+    readingSource,
+
+    calcMethod,
+
+    liters: Number(liters),
+
+    fat: Number(fat),
+
+    snf: Number(snf),
+
+    // ============================================
+    // Rate Details
+    // ============================================
+    rate: Number(rate),
+
+    fatPrice: Number(fatPrice || 0),
+
+    snfPrice: Number(snfPrice || 0),
+
+    totalAmount: Number(totalAmount),
+
+    collectionDate: new Date()
+
+});
+
+await newCollection.save();
+
+// ============================================
+// FARMER LEDGER ENTRY (Milk Collection Credit)
+// ============================================
+
+// Prevent duplicate ledger for same milk collection
+const ledgerExists = await FarmerLedger.findOne({
+    referenceId: newCollection._id,
+    transactionType: "Milk Collection"
+});
+
+if (!ledgerExists) {
+
+    const previousBalance = await FarmerLedger
+        .findOne({ farmerId: newCollection.farmerId })
+        .sort({ transactionDate: -1, createdAt: -1 });
+
+    const currentBalance =
+        (previousBalance?.balance || 0) +
+        newCollection.totalAmount;
+
+    await FarmerLedger.create({
+        farmerId: newCollection.farmerId,
+        transactionType: "Milk Collection",
+        referenceId: newCollection._id,
+        description: `${newCollection.session} Milk Collection`,
+        credit: newCollection.totalAmount,
+        debit: 0,
+        balance: currentBalance,
+        transactionDate: newCollection.collectionDate
+    });
+
+}
+console.log("Milk Entry Added:", farmer.name);
+
+res.redirect("/milkcollection");
+
+
+    } catch (error) {
+
+        console.log("Create Milk Collection Error:", error);
+
+        res.status(500).send("Unable To Save Milk Collection");
+
+    }
+
+});
+// ==========================================================
+// COLLECTION AGENT → EDIT MILK COLLECTION PAGE
+// ==========================================================
+
+app.get("/milkcollection/edit/:id", isAgentLoggedIn, async (req, res) => {
+
+    try {
+
+        const { Farmer, MilkCollection } = req.models;
+
+        const collection = await MilkCollection.findById(req.params.id).lean();
+
+        if (!collection) {
+            return res.send("Milk Collection Not Found.");
+        }
+
+        const farmers = await Farmer.find()
+            .sort({ farmerName: 1 })
+            .lean();
+
+        res.render("editmilkcollection", {
+
+            collection,
+
+            farmers
+
+        });
+
+    } catch (error) {
+
+        console.log("Edit Milk Collection Error:", error);
+
+        res.status(500).send("Edit Milk Collection Error");
+
+    }
+
+});
+// ==========================================================
+// COLLECTION AGENT → UPDATE MILK COLLECTION
+// ==========================================================
+
+app.post("/milkcollection/update/:id", isAgentLoggedIn, async (req, res) => {
+
+    try {
+
+        const { Farmer, MilkCollection } = req.models;
+
+        const {
+            farmerId,
+            session,
+            liters,
+            fat,
+            snf,
+            rate
+        } = req.body;
+
+        const farmer = await Farmer.findById(farmerId);
+
+        if (!farmer) {
+            return res.send("Farmer Not Found.");
+        }
+
+        const totalAmount =
+            Number(liters) * Number(rate);
+
+        await MilkCollection.findByIdAndUpdate(
+            req.params.id,
+            {
+
+                farmerId: farmer._id,
+
+                farmerName: farmer.name,
+
+                village: farmer.village,
+
+                session,
+
+                liters: Number(liters),
+
+                fat: Number(fat),
+
+                snf: Number(snf),
+
+                rate: Number(rate),
+
+                totalAmount
+
+            },
+            {
+                new: true
+            }
+        );
+
+        res.redirect("/milkcollection");
+
+    } catch (error) {
+
+        console.log("Update Milk Collection Error:", error);
+
+        res.status(500).send("Update Milk Collection Error");
+
+    }
+
+});
+// ==========================================================
+// COLLECTION AGENT → DELETE MILK COLLECTION
+// ==========================================================
+
+app.get("/milkcollection/delete/:id", isAgentLoggedIn, async (req, res) => {
+
+    try {
+
+        const { MilkCollection } = req.models;
+
+        await MilkCollection.findByIdAndDelete(req.params.id);
+
+        res.redirect("/milkcollection");
+
+    } catch (error) {
+
+        console.log("Delete Milk Collection Error:", error);
+        
+        res.status(500).send("Delete Milk Collection Error");
+
+    }
+
+});
+// ==========================================================
+// COLLECTION AGENT → SEARCH MILK COLLECTION
+// ==========================================================
+
+app.get("/milkcollection/search", isAgentLoggedIn, async (req, res) => {
+
+    try {
+
+        const { Farmer, MilkCollection } = req.models;
+        const { CollectionAgent } = require("./mongodb");
+
+        const agent = await CollectionAgent.findById(req.session.agent).lean();
+
+        const farmers = await Farmer.find().sort({ name: 1 }).lean();
+        const { session, fromDate, toDate } = req.query;
+
+        const filter = {};
+
+        // Session Filter
+        if (session && session !== "All") {
+            filter.session = session;
+        }
+
+        // Date Filter
+        if (fromDate && toDate) {
+
+            filter.createdAt = {
+                $gte: new Date(fromDate),
+                $lte: new Date(toDate + "T23:59:59")
+            };
+
+        }
+
+        const collections = await MilkCollection.find(filter)
+            .sort({ createdAt: -1 })
+            .lean();
+
+        const summary = await MilkCollection.aggregate([
+            { $match: filter },
+            {
+                $group: {
+                    _id: null,
+                    totalMilk: { $sum: "$liters" },
+                    totalAmount: { $sum: "$totalAmount" },
+                    totalEntries: { $sum: 1 }
+                }
+            }
+        ]);
+
+        res.render("collections", {
+
+            agent,
+
+            tenantName: agent.tenantName,
+            tenantId: agent.tenantId,
+            centerName: agent.centerName,
+            village: agent.village,
+
+            farmers,
+
+            collections,
+
+            dashboard: summary[0] || {
+                totalMilk: 0,
+                totalAmount: 0,
+                totalEntries: 0
+            },
+
+            filter: {
+                session,
+                fromDate,
+                toDate
+            }
+
+        });
+
+    } catch (error) {
+
+        console.log("Milk Search Error:", error);
+
+        res.status(500).send("Milk Search Error");
+
+    }
+
+});
+// ======================================================
+// FARMER LEDGER STATEMENT
+// ======================================================
+
+app.get("/agent/farmer-ledger/:farmerId", isAgentLoggedIn, async (req, res) => {
+
+    try {
+
+        const { Farmer, FarmerLedger } = req.models;
+
+        const farmerId = req.params.farmerId;
+
+        const farmer = await Farmer.findById(farmerId);
+
+        if (!farmer) {
+            return res.send("Farmer not found.");
+        }
+
+        const ledgerEntries = await FarmerLedger.find({
+            farmerId
+        }).sort({
+            transactionDate: -1,
+            createdAt: -1
+        });
+
+        const summary = ledgerEntries.reduce((acc, item) => {
+
+            acc.totalCredit += item.credit || 0;
+            acc.totalDebit += item.debit || 0;
+
+            return acc;
+
+        }, {
+            totalCredit: 0,
+            totalDebit: 0
+        });
+
+        summary.balance =
+            summary.totalCredit - summary.totalDebit;
+
+        res.render("farmer-ledger", {
+
+            farmer,
+            ledgerEntries,
+            summary,
+            agent: req.session.agent
+
+        });
+
+    } catch (error) {
+
+        console.log("Farmer Ledger Error:", error);
+
+        res.status(500).send("Unable to load farmer ledger.");
+
+    }
+
 });
 
 /* Dashboard Stats API */
@@ -1076,48 +2098,96 @@ app.post("/agent/base-rate/two-axis", isAgentLoggedIn, async (req, res) => {
    FAT RATE CHART ROUTES
    ======================================================== */
 
+// ============================================================
+// FAT RATE CHART - CREATE / UPDATE
+// ============================================================
+
 app.post('/agent/fat-rate', isAgentLoggedIn, async (req, res) => {
-  try {
-    const { FatRate } = req.models;
-    const { milkType, fatFrom, fatTo, rate, effectiveFrom, id } = req.body;
+    try {
+        const { FatRate } = req.models;
 
-    const parsedFatFrom = parseFloat(fatFrom) || 0;
-    const parsedFatTo = parseFloat(fatTo) || 0;
-    const parsedRate = parseFloat(rate) || 0;
+        const {
+            milkType,
+            fromFat,
+            toFat,
+            rate,
+            effectiveFrom,
+            id
+        } = req.body;
 
-    if (!milkType || !effectiveFrom || parsedFatFrom < 0 || parsedFatTo < 0 || parsedRate < 0) {
-      return res.status(400).json({ success: false, message: 'Invalid FAT slab data.' });
+        const parsedFromFat = parseFloat(fromFat);
+        const parsedToFat = parseFloat(toFat);
+        const parsedRate = parseFloat(rate);
+
+        // Validation
+        if (
+            !milkType ||
+            !effectiveFrom ||
+            !Number.isFinite(parsedFromFat) ||
+            !Number.isFinite(parsedToFat) ||
+            !Number.isFinite(parsedRate)
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid FAT slab data."
+            });
+        }
+
+        if (parsedFromFat < 0 || parsedToFat < 0 || parsedRate < 0) {
+            return res.status(400).json({
+                success: false,
+                message: "FAT values and rate cannot be negative."
+            });
+        }
+
+        if (parsedFromFat > parsedToFat) {
+            return res.status(400).json({
+                success: false,
+                message: "FAT From cannot be greater than FAT To."
+            });
+        }
+
+        const slabData = {
+            milkType,
+            fromFat: parsedFromFat,
+            toFat: parsedToFat,
+            rate: parsedRate,
+            effectiveFrom: new Date(effectiveFrom)
+        };
+
+        // UPDATE
+        if (id) {
+            await FatRate.findByIdAndUpdate(
+                id,
+                slabData,
+                {
+                    new: true,
+                    runValidators: true
+                }
+            );
+
+            return res.json({
+                success: true,
+                message: "FAT slab updated successfully."
+            });
+        }
+
+        // CREATE
+        await FatRate.create(slabData);
+
+        return res.json({
+            success: true,
+            message: "FAT slab saved successfully."
+        });
+
+    } catch (err) {
+        console.error("FAT Rate Save Error:", err);
+
+        return res.status(500).json({
+            success: false,
+            message: "Failed to save FAT slab."
+        });
     }
-
-    if (parsedFatFrom > parsedFatTo) {
-      return res.status(400).json({ success: false, message: 'FAT From cannot be greater than FAT To.' });
-    }
-
-    if (id) {
-      await FatRate.findByIdAndUpdate(id, {
-        milkType,
-        fromFat: parsedFatFrom,
-        toFat: parsedFatTo,
-        rate: parsedRate,
-        effectiveFrom
-      });
-
-      return res.json({ success: true, message: 'FAT slab updated successfully.' });
-    }
-
-    await FatRate.create({
-      milkType,
-      fromFat: parsedFatFrom,
-      toFat: parsedFatTo,
-      rate: parsedRate,
-      effectiveFrom
-    });
-
-    res.json({ success: true, message: 'FAT slab saved successfully.' });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ success: false, message: 'Failed to save slab.' });
-  }
 });
 
 app.get('/agent/fat-rates/:milkType', isAgentLoggedIn, async (req, res) => {
@@ -1126,7 +2196,7 @@ app.get('/agent/fat-rates/:milkType', isAgentLoggedIn, async (req, res) => {
     
     const slabs = await FatRate.find({
       milkType: req.params.milkType
-    }).sort({ effectiveFrom: -1, fromFat: 1 });
+    }).sort({ effectiveFrom: -1, fatFrom: 1 });
 
     res.json(slabs);
   } catch (error) {
@@ -1147,26 +2217,114 @@ app.delete('/agent/fat-rate/:id', isAgentLoggedIn, async (req, res) => {
 });
 
 app.put('/agent/fat-rate/:id', isAgentLoggedIn, async (req, res) => {
-  try {
-    const { FatRate } = req.models;
-    const { fromFat, toFat, rate, effectiveFrom } = req.body;
+    try {
+        const { FatRate } = req.models;
 
-    const parsedFromFat = parseFloat(fromFat) || 0;
-    const parsedToFat = parseFloat(toFat) || 0;
-    const parsedRate = parseFloat(rate) || 0;
+        const {
+            fromFat,
+            toFat,
+            rate,
+            effectiveFrom
+        } = req.body;
 
-    await FatRate.findByIdAndUpdate(req.params.id, {
-      fromFat: parsedFromFat,
-      toFat: parsedToFat,
-      rate: parsedRate,
-      effectiveFrom
-    });
+        const parsedFromFat = parseFloat(fromFat);
+        const parsedToFat = parseFloat(toFat);
+        const parsedRate = parseFloat(rate);
 
-    res.json({ success: true });
-  } catch (error) {
-    console.log(error);
-    res.status(500).json({ success: false, message: "Failed to update fat rate" });
-  }
+        if (
+            !Number.isFinite(parsedFromFat) ||
+            !Number.isFinite(parsedToFat) ||
+            !Number.isFinite(parsedRate) ||
+            !effectiveFrom
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid FAT slab data."
+            });
+        }
+
+        if (parsedFromFat > parsedToFat) {
+            return res.status(400).json({
+                success: false,
+                message: "FAT From cannot be greater than FAT To."
+            });
+        }
+
+        await FatRate.findByIdAndUpdate(
+            req.params.id,
+            {
+                fromFat: parsedFromFat,
+                toFat: parsedToFat,
+                rate: parsedRate,
+                effectiveFrom: new Date(effectiveFrom)
+            },
+            {
+                new: true,
+                runValidators: true
+            }
+        );
+
+        return res.json({
+            success: true,
+            message: "FAT rate updated successfully."
+        });
+
+    } catch (error) {
+        console.error("FAT Rate Update Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Failed to update FAT rate"
+        });
+    }
+});
+app.get('/milkcollection/fat-rate', isAgentLoggedIn, async (req, res) => {
+    try {
+        const { FatRate } = req.models;
+
+        const { milkType, fat } = req.query;
+
+        const fatValue = parseFloat(fat);
+
+        if (!milkType || !Number.isFinite(fatValue)) {
+            return res.status(400).json({
+                success: false,
+                rate: 0,
+                message: "Invalid milk type or FAT."
+            });
+        }
+
+        const fatRate = await FatRate.findOne({
+            milkType,
+            fromFat: { $lte: fatValue },
+            toFat: { $gte: fatValue },
+            effectiveFrom: { $lte: new Date() }
+        }).sort({
+            effectiveFrom: -1
+        });
+
+        console.log("FAT RATE LOOKUP:", {
+            milkType,
+            fatValue,
+            matched: fatRate
+        });
+
+        return res.json({
+            success: true,
+            rate: fatRate ? fatRate.rate : 0,
+            fromFat: fatRate?.fromFat || 0,
+            toFat: fatRate?.toFat || 0
+        });
+
+    } catch (error) {
+        console.error("FAT Rate Lookup Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            rate: 0,
+            message: "Failed to fetch FAT rate."
+        });
+    }
 });
 
 /* ========================================================
@@ -1632,15 +2790,22 @@ app.get("/agent/payment-transactions", isAgentLoggedIn, async (req, res) => {
       .populate("farmerId", "farmerId name")
       .sort({ paymentDate: -1 });
 
-    if (search) {
-      const searchText = search.toLowerCase();
-      transactions = transactions.filter(t => {
-        const farmerCode = t.farmerId?.farmerId?.toLowerCase() || "";
-        const farmerName = t.farmerId?.name?.toLowerCase() || "";
-        return farmerCode.includes(searchText) || farmerName.includes(searchText);
-      });
-    }
+    if (search.trim()) {
+  const searchText = search.trim().toLowerCase();
 
+  transactions = transactions.filter(t => {
+    const farmerCode =
+      String(t.farmerId?.farmerId || "").toLowerCase();
+
+    const farmerName =
+      String(t.farmerId?.name || "").toLowerCase();
+
+    return (
+      farmerCode.includes(searchText) ||
+      farmerName.includes(searchText)
+    );
+  });
+}
     const totalPaid = transactions.reduce((sum, t) => sum + t.transactionAmount, 0);
     const cashPayments = transactions.filter(t => t.paymentMethod === "Cash").reduce((sum, t) => sum + t.transactionAmount, 0);
     const upiPayments = transactions.filter(t => t.paymentMethod === "UPI").reduce((sum, t) => sum + t.transactionAmount, 0);
@@ -1963,6 +3128,1044 @@ app.post("/farmer/changepassword", isFarmerLoggedIn, async (req, res) => {
     res.send("Password Update Failed");
   }
 });
+// ==========================================================
+// SUPER ADMIN → CREATE DAIRY TENANT + COLLECTION AGENT
+// Ksheera SaaS Production Route super admin total routes start here
+// ==========================================================
+
+// ==========================================================
+// SUPER ADMIN DASHBOARD
+// ==========================================================
+
+// ==========================================================
+// SUPER ADMIN DASHBOARD
+// Ksheera SaaS - Tenant = Collection Agent
+// ==========================================================
+
+// ==========================================================
+// SUPER ADMIN DASHBOARD
+// Ksheera SaaS Production Dashboard
+// ==========================================================
+
+app.get("/admin/dashboard", async (req, res) => {
+
+    try {
+
+        // Super Admin Session Check
+        if (!req.session.admin) {
+            return res.redirect("/superadminlogin");
+        }
+
+        // ======================================================
+        // GET ALL DAIRY TENANTS (Collection Agents)
+        // ======================================================
+
+        const tenants = await CollectionAgent
+            .find()
+            .sort({ createdAt: -1 })
+            .lean();
+
+        // ======================================================
+        // RECENTLY CREATED TENANTS
+        // ======================================================
+
+        const latestTenants = tenants.slice(0, 5);
+
+        // ======================================================
+        // DASHBOARD SUMMARY
+        // (Phase 2 values will come from tenant databases)
+        // ======================================================
+
+        const dashboard = {
+
+            totalTenants: await CollectionAgent.countDocuments({
+                status: "Active"
+            }),
+
+            totalFarmers: 0,
+
+            todayMilk: 0,
+
+            todayRevenue: 0
+
+        };
+
+        // ======================================================
+        // RENDER DASHBOARD
+        // ======================================================
+
+        res.render("admindashboard", {
+
+            admin: req.session.admin,
+
+            dashboard,
+
+            tenants,
+
+            latestTenants
+
+        });
+
+    } catch (error) {
+
+        console.log("Dashboard Error:", error);
+
+        res.status(500).send("Dashboard Error");
+
+    }
+
+});
+//tenant creation route for super admin//
+// ==========================================================
+// SUPER ADMIN → CREATE DAIRY TENANT + COLLECTION AGENT
+// Ksheera SaaS Production Route
+// ==========================================================
+
+app.post("/admin/tenant/create", async (req, res) => {
+  try {
+    const bcrypt = require("bcrypt");
+
+    // ===========================================
+    // MASTER DATABASE MODELS
+    // ===========================================
+    const {
+      CollectionAgent,
+      Counter,
+      getTenantConnection,
+    } = require("./mongodb");
+
+    const {
+      // Dairy (Tenant) Details
+      tenantName,
+      ownerName,
+      ownerEmail,
+      ownerMobile,
+      district,
+      mandal,
+      village,
+      plan,
+
+      // Collection Agent Details
+      agentName,
+      username,
+      agentEmail,
+      agentMobile,
+      password,
+      centerName,
+
+      // Account Settings
+      status,
+      subscriptionStatus,
+    } = req.body;
+
+    // ======================================================
+    // 1. CHECK DUPLICATE DAIRY NAME
+    // ======================================================
+
+    const tenantExists = await CollectionAgent.findOne({
+      tenantName: tenantName.trim(),
+    });
+
+    if (tenantExists) {
+      console.log("Duplicate Dairy Found:", tenantExists.tenantName);
+
+      return res.status(400).send(
+        `Dairy "${tenantName}" already exists. Please use a different Dairy Name.`
+      );
+    }
+
+    // ======================================================
+    // 2. CHECK DUPLICATE USERNAME
+    // ======================================================
+
+    const usernameExists = await CollectionAgent.findOne({
+      username: username.trim().toLowerCase(),
+    });
+
+    if (usernameExists) {
+      return res.status(400).send(
+        "Collection Agent username already exists."
+      );
+    }
+
+    // ======================================================
+    // 3. CHECK DUPLICATE COLLECTION AGENT EMAIL
+    // ======================================================
+
+    const emailExists = await CollectionAgent.findOne({
+      email: agentEmail.trim().toLowerCase(),
+    });
+
+    if (emailExists) {
+      return res.status(400).send(
+        "Collection Agent email already exists."
+      );
+    }
+
+    // ======================================================
+    // 4. GENERATE TENANT ID (TEN001, TEN002...)
+    // ======================================================
+
+    const tenantCounter = await Counter.findByIdAndUpdate(
+      "tenantId",
+      { $inc: { seq: 1 } },
+      {
+        returnDocument: "after",
+        upsert: true,
+      }
+    );
+
+    const tenantId = `TEN${String(tenantCounter.seq).padStart(3, "0")}`;
+
+    // ======================================================
+    // 5. GENERATE TENANT DATABASE NAME
+    // ======================================================
+
+    const databaseName = `ksheera_${tenantId.toLowerCase()}`;
+
+    // ======================================================
+    // 6. CREATE TENANT DATABASE CONNECTION
+    // ======================================================
+
+    const tenantConnection = await getTenantConnection(databaseName);
+    console.log("Tenant Connection:", tenantConnection);
+console.log("Tenant Connection DB:", tenantConnection.db);
+
+    // ======================================================
+    // 7. HASH COLLECTION AGENT PASSWORD
+    // ======================================================
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    // ======================================================
+    // 8. CREATE COLLECTION AGENT (MASTER DATABASE)
+    // ======================================================
+
+    const newAgent = new CollectionAgent({
+
+      // ---------------- SaaS Tenant Details ----------------
+      tenantId,
+      tenantName: tenantName.trim(),
+      databaseName,
+
+      ownerName: ownerName.trim(),
+      ownerEmail: ownerEmail.trim().toLowerCase(),
+      ownerMobile: ownerMobile.trim(),
+
+      district: district.trim(),
+      mandal: mandal.trim(),
+      village: village.trim(),
+
+      plan,
+
+      // ---------------- Collection Agent Details ----------------
+      name: agentName.trim(),
+      username: username.trim().toLowerCase(),
+      password: hashedPassword,
+      mobile: agentMobile.trim(),
+      email: agentEmail.trim().toLowerCase(),
+      centerName: centerName.trim(),
+
+      // ---------------- SaaS Account Settings ----------------
+      status,
+      subscriptionStatus,
+      role: "COLLECTION_AGENT",
+    });
+
+    await newAgent.save();
+
+    // ======================================================
+    // 9. INITIALIZE TENANT DATABASE COLLECTIONS
+    // ======================================================
+
+    // ======================================================
+// 9. INITIALIZE TENANT DATABASE COLLECTIONS
+// ======================================================
+
+// Get native MongoDB database object from Mongoose connection
+const db = tenantConnection.db;
+
+if (!db) {
+  throw new Error("Tenant database connection is not initialized.");
+}
+
+const collections = [
+  "farmers",
+  "milkcollections",
+  "farmerledgers",
+  "payments",
+  "paymenttransactions",
+  "baserates",
+  "fatrates",
+  "counters"
+];
+
+for (const collectionName of collections) {
+
+  const exists = await db
+    .listCollections({ name: collectionName })
+    .toArray();
+
+  if (exists.length === 0) {
+    await db.createCollection(collectionName);
+    console.log(`✅ Created collection: ${collectionName}`);
+  } else {
+    console.log(`ℹ️ Collection already exists: ${collectionName}`);
+  }
+
+}
+    // ======================================================
+    // 10. LOG SUCCESS
+    // ======================================================
+
+    console.log("======================================");
+    console.log("New Dairy Tenant Created Successfully");
+    console.log("Tenant Name        :", tenantName);
+    console.log("Tenant ID          :", tenantId);
+    console.log("Database           :", databaseName);
+    console.log("Owner              :", ownerName);
+    console.log("Plan               :", plan);
+    console.log("Subscription Status:", subscriptionStatus);
+    console.log("Agent Name         :", agentName);
+    console.log("Username           :", username);
+    console.log("======================================");
+
+    // ======================================================
+    // 11. REDIRECT TO SUPER ADMIN DASHBOARD
+    // ======================================================
+
+    return res.redirect("/admin/dashboard");
+
+  } catch (error) {
+
+    console.error("Tenant Creation Error:", error);
+
+    return res.status(500).send("Unable to create Dairy Tenant.");
+
+  }
+});
+// ==========================================================
+// VIEW TENANT DETAILS
+// ==========================================================
+
+app.get("/admin/tenant/:id", async (req, res) => {
+
+    try {
+
+        const tenant = await Tenant.findById(req.params.id).lean();
+
+        if (!tenant) {
+            return res.send("Tenant not found.");
+        }
+
+        const agent = await CollectionAgent.findOne({
+            tenantId: tenant.tenantId
+        }).lean();
+
+        res.render("tenantview", {
+            tenant,
+            agent
+        });
+
+    } catch (error) {
+
+        console.log(error);
+
+        res.status(500).send("View Tenant Error");
+
+    }
+
+});
+// ==========================================================
+// EDIT TENANT PAGE
+// ==========================================================
+
+app.get("/admin/tenant/edit/:id", async (req, res) => {
+
+    try {
+
+        const tenant = await Tenant.findById(req.params.id).lean();
+
+        if (!tenant) {
+            return res.send("Tenant not found.");
+        }
+
+        const agent = await CollectionAgent.findOne({
+            tenantId: tenant.tenantId
+        }).lean();
+
+        res.render("edittenant", {
+            tenant,
+            agent
+        });
+
+    } catch (error) {
+
+        console.log(error);
+
+        res.status(500).send("Edit Tenant Error");
+
+    }
+
+});
+// ==========================================================
+// UPDATE TENANT + COLLECTION AGENT
+// ==========================================================
+
+app.post("/admin/tenant/update/:id", async (req, res) => {
+
+    try {
+
+        const {
+
+            tenantName,
+            ownerName,
+            email,
+            mobile,
+
+            district,
+            mandal,
+            village,
+            plan,
+
+            agentName,
+            username,
+            agentEmail,
+            agentMobile,
+            centerName
+
+        } = req.body;
+
+        const tenant = await Tenant.findById(req.params.id);
+
+        if (!tenant) {
+            return res.send("Tenant not found.");
+        }
+
+        tenant.tenantName = tenantName;
+        tenant.ownerName = ownerName;
+        tenant.email = email.toLowerCase();
+        tenant.mobile = mobile;
+
+        tenant.address.district = district;
+        tenant.address.mandal = mandal;
+        tenant.address.village = village;
+
+        tenant.subscription.plan = plan;
+
+        await tenant.save();
+
+        await CollectionAgent.findOneAndUpdate(
+            { tenantId: tenant.tenantId },
+            {
+                name: agentName,
+                username: username.toLowerCase(),
+                email: agentEmail.toLowerCase(),
+                mobile: agentMobile,
+                centerName,
+                village
+            }
+        );
+
+        res.redirect("/admin/dashboard");
+
+    } catch (error) {
+
+        console.log(error);
+
+        res.status(500).send("Update Error");
+
+    }
+
+});
+// ==========================================================
+// CHANGE COLLECTION AGENT STATUS
+// ==========================================================
+
+app.get("/admin/collectionagent/status/:id", async (req, res) => {
+
+    try {
+
+        const agent = await CollectionAgent.findById(req.params.id);
+
+        if (!agent) {
+            return res.send("Collection Agent not found.");
+        }
+
+        if (agent.status === "Active") {
+            agent.status = "Inactive";
+        }
+
+        else if (agent.status === "Inactive") {
+            agent.status = "Blocked";
+        }
+
+        else {
+            agent.status = "Active";
+        }
+
+        await agent.save();
+
+        res.redirect("/admin/dashboard");
+
+    } catch (error) {
+
+        console.log(error);
+
+        res.status(500).send("Status Update Error");
+
+    }
+
+});
+// ==========================================================
+// RESET COLLECTION AGENT PASSWORD
+// ==========================================================
+
+app.post("/admin/collectionagent/reset/:id", async (req, res) => {
+
+    try {
+
+        const bcrypt = require("bcrypt");
+
+        const { password } = req.body;
+
+        const agent = await CollectionAgent.findById(req.params.id);
+
+        if (!agent) {
+            return res.send("Collection Agent not found.");
+        }
+
+        const hashedPassword =
+            await bcrypt.hash(password, 10);
+
+        agent.password = hashedPassword;
+
+        agent.passwordChangedAt = new Date();
+
+        await agent.save();
+
+        res.redirect("/admin/dashboard");
+
+    } catch (error) {
+
+        console.log(error);
+
+        res.status(500).send("Password Reset Error");
+
+    }
+
+});
+//collection fatrate method based on chart routes begin here//
+// ============================================================
+// CREATE FAT CHART (FAT BASED METHOD)
+// Creates FAT slabs like 3.01-3.10, 3.11-3.20, ...
+// SaaS: Saves into logged-in tenant database.
+// ============================================================
+
+// ============================================================
+// CREATE FAT CHART (Tenant Wise)
+// ============================================================
+
+// ============================================================
+// CREATE MANUAL FAT SLAB (Tenant Wise)
+// ============================================================
+
+app.post("/rates/fat-chart/create", async (req, res) => {
+
+    try {
+
+        const FatRate = req.models.FatRate;
+
+        const {
+            milkType,
+            fromFat,
+            toFat,
+            rate,
+            effectiveFrom
+        } = req.body;
+
+        // ======================================================
+        // VALIDATION
+        // ======================================================
+
+        if (
+            !milkType ||
+            fromFat === undefined ||
+            toFat === undefined ||
+            rate === undefined ||
+            !effectiveFrom
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "All fields are required."
+            });
+        }
+
+        // ======================================================
+        // CHECK DUPLICATE FAT SLAB
+        // ======================================================
+
+        const existingSlab = await FatRate.findOne({
+            milkType,
+            effectiveFrom: new Date(effectiveFrom),
+            fromFat: Number(fromFat),
+            toFat: Number(toFat)
+        });
+
+        if (existingSlab) {
+            return res.status(400).json({
+                success: false,
+                message: "This FAT slab already exists for the selected date."
+            });
+        }
+
+        // ======================================================
+        // CHECK OVERLAPPING FAT RANGE
+        // ======================================================
+
+        const overlap = await FatRate.findOne({
+            milkType,
+            effectiveFrom: new Date(effectiveFrom),
+            fromFat: { $lte: Number(toFat) },
+            toFat: { $gte: Number(fromFat) }
+        });
+
+        if (overlap) {
+            return res.status(400).json({
+                success: false,
+                message: "FAT range overlaps with an existing slab."
+            });
+        }
+
+        // ======================================================
+        // SAVE ONE FAT SLAB
+        // ======================================================
+
+        const newSlab = await FatRate.create({
+            milkType,
+            fromFat: Number(fromFat),
+            toFat: Number(toFat),
+            rate: Number(rate),
+            effectiveFrom: new Date(effectiveFrom)
+        });
+
+        // ======================================================
+        // LOG SUCCESS
+        // ======================================================
+
+        console.log("======================================");
+        console.log("FAT Slab Created Successfully");
+        console.log("Tenant DB  :", req.session.databaseName);
+        console.log("Milk Type  :", milkType);
+        console.log("FAT Range  :", `${fromFat} - ${toFat}`);
+        console.log("Rate       :", rate);
+        console.log("Effective  :", effectiveFrom);
+        console.log("======================================");
+
+        return res.status(201).json({
+            success: true,
+            message: "FAT Slab created successfully.",
+            slab: newSlab
+        });
+
+    } catch (error) {
+
+        console.error("Fat Slab Creation Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to create FAT Slab."
+        });
+
+    }
+
+});
+// ============================================================
+// GET FAT CHART PAGE (Tenant Wise)
+// ============================================================
+
+// ============================================================
+// GET FAT CHART PAGE (Tenant Wise)
+// ============================================================
+
+app.get("/rates/fat-chart", async (req, res) => {
+
+    try {
+
+        const FatRate = req.models.FatRate;
+
+        // Group charts by Milk Type + Effective Date
+        const charts = await FatRate.aggregate([
+
+            {
+                $sort: {
+                    milkType: 1,
+                    effectiveFrom: -1,
+                    fromFat: 1
+                }
+            },
+
+            {
+                $group: {
+                    _id: {
+                        milkType: "$milkType",
+                        effectiveFrom: "$effectiveFrom"
+                    },
+
+                    slabs: {
+                        $push: "$$ROOT"
+                    },
+
+                    totalSlabs: {
+                        $sum: 1
+                    }
+                }
+            },
+
+            {
+                $sort: {
+                    "_id.effectiveFrom": -1,
+                    "_id.milkType": 1
+                }
+            }
+
+        ]);
+
+        res.render("fat-chart-management", {
+            title: "Fat Chart Management",
+            charts,
+            databaseName: req.session.databaseName,
+            tenantName: req.session.tenantName
+        });
+
+    } catch (error) {
+
+        console.error("Error Loading FAT Chart:", error);
+
+        res.status(500).send("Unable to load FAT Chart.");
+
+    }
+
+});
+// ============================================================
+// UPDATE SINGLE FAT SLAB RATE
+// ============================================================
+
+app.post("/rates/fat-chart/update", async (req, res) => {
+
+    try {
+
+        const FatRate = req.models.FatRate;
+
+        const {
+            slabId,
+            rate
+        } = req.body;
+
+        await FatRate.findByIdAndUpdate(
+            slabId,
+            {
+                rate: Number(rate)
+            },
+            {
+                runValidators: true
+            }
+        );
+
+        console.log("FAT Slab Updated:", slabId);
+
+        res.redirect("/rates/fat-chart");
+
+    } catch (error) {
+
+        console.error("Update FAT Slab Error:", error);
+
+        res.status(500).send("Unable to update FAT Slab.");
+
+    }
+
+});
+// ============================================================
+// DELETE COMPLETE FAT CHART
+// ============================================================
+
+app.post("/rates/fat-chart/delete", async (req, res) => {
+
+    try {
+
+        const FatRate = req.models.FatRate;
+        const { slabId } = req.body;
+
+        if (!slabId) {
+            return res.status(400).json({
+                success: false,
+                message: "Slab ID is required."
+            });
+        }
+
+        await FatRate.findByIdAndDelete(slabId);
+
+        return res.json({
+            success: true,
+            message: "FAT Slab deleted successfully."
+        });
+
+    } catch (error) {
+
+        console.error("Delete FAT Slab Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to delete FAT Slab."
+        });
+
+    }
+
+});
+// ============================================================
+// GET FAT SLABS (JSON - Tenant Wise)
+// ============================================================
+
+app.get("/rates/fat-chart/list", async (req, res) => {
+
+    try {
+
+        const FatRate = req.models.FatRate;
+        const { milkType } = req.query;
+
+        const query = {};
+
+        if (milkType) {
+            query.milkType = milkType;
+        }
+
+        const slabs = await FatRate.find(query)
+            .sort({
+                effectiveFrom: -1,
+                fromFat: 1
+            })
+            .lean();
+
+        return res.json(slabs);
+
+    } catch (error) {
+
+        console.error("Load FAT Slabs Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to load FAT Slabs."
+        });
+
+    }
+
+});
+// ============================================================
+// GET FAT RATE FOR COLLECTION ENTRY
+// ============================================================
+
+app.post("/collection/get-fat-rate", async (req, res) => {
+
+    try {
+
+        const FatRate = req.models.FatRate;
+
+        const {
+            milkType,
+            fat
+        } = req.body;
+
+        const slab = await FatRate.findOne({
+            milkType,
+            fromFat: {
+                $lte: Number(fat)
+            },
+            toFat: {
+                $gte: Number(fat)
+            }
+        }).sort({
+            effectiveFrom: -1
+        });
+
+        if (!slab) {
+            return res.json({
+                success: false,
+                message: "No FAT slab found."
+            });
+        }
+
+        res.json({
+            success: true,
+            rate: slab.rate,
+            fromFat: slab.fromFat,
+            toFat: slab.toFat
+        });
+
+    } catch (error) {
+
+        console.error(error);
+
+        res.json({
+            success: false,
+            message: "Server Error."
+        });
+
+    }
+
+});
+// ==========================================================
+// DELETE DAIRY TENANT
+// ==========================================================
+
+// ==========================================================
+// SUPER ADMIN → DELETE DAIRY TENANT (COLLECTION AGENT)
+// Ksheera SaaS Production Route
+// ==========================================================
+
+app.get("/admin/tenant/delete/:id", async (req, res) => {
+
+    try {
+
+        // Super Admin Session Check
+        if (!req.session.admin) {
+            return res.redirect("/superadminlogin");
+        }
+
+        // Find Collection Agent (Tenant)
+        const agent = await CollectionAgent.findById(req.params.id);
+
+        if (!agent) {
+            return res.send("Dairy Tenant not found.");
+        }
+
+        // Store database name before deleting document
+        const databaseName = agent.databaseName;
+
+        // Delete Collection Agent from Master DB
+        await CollectionAgent.findByIdAndDelete(req.params.id);
+
+        // Drop Tenant Database
+        try {
+
+            const tenantConnection =
+                await getTenantConnection(databaseName);
+
+            await tenantConnection.dropDatabase();
+
+            console.log(`Tenant Database Deleted: ${databaseName}`);
+
+        } catch (dbError) {
+
+            console.log(
+                "Database Drop Warning:",
+                dbError.message
+            );
+
+        }
+
+        console.log("======================================");
+        console.log("Dairy Tenant Deleted Successfully");
+        console.log("Tenant :", agent.tenantName);
+        console.log("Tenant ID :", agent.tenantId);
+        console.log("Database :", databaseName);
+        console.log("======================================");
+
+        return res.redirect("/admin/dashboard");
+
+    } catch (error) {
+
+        console.log("Delete Tenant Error:", error);
+
+        return res.status(500).send("Delete Tenant Error");
+
+    }
+
+});
+// ==========================================================
+// SUPER ADMIN RESET COLLECTION AGENT PASSWORD
+// ==========================================================
+
+app.get("/admin/collectionagent/reset/:id", async (req, res) => {
+
+    try {
+
+        if (!req.session.admin) {
+            return res.redirect("/superadminlogin");
+        }
+
+        const agent = await CollectionAgent.findById(req.params.id);
+
+        if (!agent) {
+            return res.send("Collection Agent not found.");
+        }
+
+        const defaultPassword = await bcrypt.hash("Ksheera@123", 10);
+
+        agent.password = defaultPassword;
+        agent.passwordChangedAt = new Date();
+
+        await agent.save();
+
+        console.log("Password Reset:", agent.username);
+
+        res.redirect("/admin/dashboard");
+
+    } catch (error) {
+
+        console.log(error);
+        res.status(500).send("Password Reset Error");
+
+    }
+
+});
+// ==========================================================
+// SUPER ADMIN CHANGE COLLECTION AGENT STATUS
+// ==========================================================
+
+app.get("/admin/collectionagent/status/:id", async (req, res) => {
+
+    try {
+
+        if (!req.session.admin) {
+            return res.redirect("/superadminlogin");
+        }
+
+        const agent = await CollectionAgent.findById(req.params.id);
+
+        if (!agent) {
+            return res.send("Collection Agent not found.");
+        }
+
+        agent.status =
+            agent.status === "Active"
+                ? "Inactive"
+                : "Active";
+
+        await agent.save();
+
+        console.log("Status Updated:", agent.username, agent.status);
+
+        res.redirect("/admin/dashboard");
+
+    } catch (error) {
+
+        console.log(error);
+        res.status(500).send("Status Update Error");
+
+    }
+
+});
+// ==========================================================
+// COLLECTION AGENT LOGOUT
+// ==========================================================
+
+app.get("/collectionagentlogout", (req, res) => {
+
+    req.session.destroy(() => {
+        res.redirect("/collectionagentlogin");
+    });
+
+});
 
 /* ========================================================
    WEB SOCKET SERVER
@@ -1975,9 +4178,17 @@ io.on("connection", (socket) => {
   });
 });
 
-/* Server Initialization */
+/* ========================================================
+   SERVER INITIALIZATION
+   ======================================================== */
+
 const PORT = process.env.PORT || 3000;
 
-server.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
+// Wait until MongoDB Atlas is connected
+mongoose.connection.once("open", () => {
+  console.log("✅ MongoDB Master Connected");
+
+  server.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`);
+  });
 });

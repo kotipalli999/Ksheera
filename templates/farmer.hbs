@@ -161,9 +161,28 @@
                             <td>{{this.preferredMilkType}}</td>
                             <td><span style="color: green; font-weight: bold;">{{this.status}}</span></td>
                             <td>
-                                <a href="/agent/edit-farmer/{{this._id}}" class="filter-btn" style="padding: 5px 10px; font-size: 12px; text-decoration: none; background: #F59E0B;">✏️ Edit</a>
-                                <a href="/agent/delete-farmer/{{this._id}}" class="filter-btn" style="padding: 5px 10px; font-size: 12px; text-decoration: none; background: #DC2626;" onclick="return confirm('Delete {{this.name}}?')">🗑 Delete</a>
-                            </td>
+    <!-- Edit Farmer -->
+    <a href="/agent/edit-farmer/{{this._id}}"
+       class="filter-btn"
+       style="padding: 5px 10px; font-size: 12px; text-decoration: none; background: #F59E0B;">
+        ✏️ Edit
+    </a>
+
+    <!-- Farmer Ledger -->
+    <a href="/agent/farmer-ledger/{{this._id}}"
+       class="filter-btn"
+       style="padding: 5px 10px; font-size: 12px; text-decoration: none; background: #2563EB;">
+        📒 Ledger
+    </a>
+
+    <!-- Delete Farmer -->
+    <a href="/agent/delete-farmer/{{this._id}}"
+       class="filter-btn"
+       style="padding: 5px 10px; font-size: 12px; text-decoration: none; background: #DC2626;"
+       onclick="return confirm('Delete {{this.name}}?')">
+        🗑 Delete
+    </a>
+</td>
                         </tr>
                         {{/each}}
                         {{#unless farmers}}

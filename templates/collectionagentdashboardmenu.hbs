@@ -32,27 +32,58 @@
     <!-- 2. మెయిన్ కంటెంట్ డ్యాష్‌బోర్డ్ -->
     <div class="main-content">
         <!-- 🌟 హెడర్ భాగం: ఎడమవైపు టైటిల్, కుడివైపు ఏజెంట్ వివరాల బాడ్జ్ -->
-        <header style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; border-bottom: 1px solid var(--border); padding-bottom: 15px;">
-            <h1>📊 Dashboard Overview</h1>
-            
-            <!-- డైనమిక్ ఏజెంట్ బాడ్జ్ (డేటాబేస్ నుండి వచ్చే పేరు, సెంటర్ వివరాలు) -->
-            <div class="agent-welcome-badge" style="text-align: right; background: #FEFCE8; padding: 8px 15px; border-radius: 10px; border: 1px solid #E2E8F0;">
-                <span style="font-size: 14px; font-weight: 600; color: #15803D; display: block;">
-                    👤 {{agent.name}}
-                </span>
-                <span style="font-size: 11px; color: #64748B; display: block; margin-top: 2px;">
-                    🏢 {{agent.centerName}}
-                </span>
-                <span id="liveDate"
-      style="font-size: 11px; color: #64748B; display: block; margin-top: 8px;">
-</span>
+        <!-- ================= Dashboard Header ================= -->
 
-<span id="liveTime"
-      style="font-size: 13px; font-weight: 600; color: #15803D; display: block; margin-top: 2px;">
-</span>
-            </div>
-        </header>
+<header style="display:flex; justify-content:space-between; align-items:center; margin-bottom:25px; border-bottom:1px solid var(--border); padding-bottom:15px; flex-wrap:wrap; gap:15px;">
 
+    <!-- Dairy / Tenant Information -->
+    <div>
+
+        <h1 style="margin:0; color:#15803D;">
+            🥛 {{tenantName}}
+        </h1>
+
+        <p style="margin:6px 0; color:#64748B; font-size:14px;">
+            <strong>Tenant ID:</strong> {{tenantId}}
+        </p>
+
+        <p style="margin:4px 0; color:#64748B; font-size:14px;">
+            <strong>Collection Center:</strong> {{centerName}}
+        </p>
+
+        <p style="margin:4px 0; color:#64748B; font-size:14px;">
+            <strong>Village:</strong> {{village}}
+        </p>
+
+    </div>
+
+    <!-- Collection Agent Information -->
+    <div class="agent-welcome-badge"
+         style="text-align:right; background:#FEFCE8; padding:12px 18px; border-radius:12px; border:1px solid #E2E8F0; min-width:230px;">
+
+        <span style="font-size:14px; font-weight:600; color:#15803D; display:block;">
+            👤 {{agent.name}}
+        </span>
+
+        <span style="font-size:12px; color:#64748B; display:block; margin-top:3px;">
+            🆔 {{agent.username}}
+        </span>
+
+        <span style="font-size:12px; color:#64748B; display:block; margin-top:3px;">
+            📞 {{agent.mobile}}
+        </span>
+
+        <span id="liveDate"
+              style="font-size:11px; color:#64748B; display:block; margin-top:8px;">
+        </span>
+
+        <span id="liveTime"
+              style="font-size:13px; font-weight:600; color:#15803D; display:block; margin-top:2px;">
+        </span>
+
+    </div>
+
+</header>
         <!-- 📅 తేదీల ఆధారంగా ఫిల్టర్ చేసే బార్ -->
         <div class="filter-card" id="dashboardSection">
             <div class="filter-group">
