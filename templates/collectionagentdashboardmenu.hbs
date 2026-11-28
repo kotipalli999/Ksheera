@@ -193,99 +193,155 @@
 </div>
        
 </div>
+
 <script>
-async function filterDashboardData() {
 
-    const fromDate =
-        document.getElementById(
-            "fromDate"
-        ).value;
+// ==========================================
+// 1. LOAD DASHBOARD DATA
+// ==========================================
 
-    const toDate =
-        document.getElementById(
-            "toDate"
-        ).value;
-
-    if (!fromDate || !toDate) {
-        alert(
-            "Please select dates."
-        );
-        return;
-    }
+async function loadDashboardData(fromDate = "", toDate = "") {
 
     try {
-        const response =
-            await fetch(
-                `/api/dashboard-stats?fromDate=${fromDate}&toDate=${toDate}`
-            );
 
-        const data =
-            await response.json();
+        let apiUrl = "/api/dashboard-stats";
 
-        if (!data.success) {
-            alert(
-                "Unable to load data."
-            );
+        // Add date range only when filtering
+        if (fromDate && toDate) {
+
+            const params = new URLSearchParams({
+                fromDate: fromDate,
+                toDate: toDate
+            });
+
+            apiUrl += `?${params.toString()}`;
+        }
+
+        const response = await fetch(apiUrl, {
+            method: "GET",
+            credentials: "same-origin",
+            headers: {
+                "Accept": "application/json"
+            }
+        });
+
+        if (!response.ok) {
+            throw new Error(`HTTP Error: ${response.status}`);
+        }
+
+        const data = await response.json();
+
+        if (!data.success || !data.stats) {
+            alert("Unable to load dashboard data.");
             return;
         }
 
         const s = data.stats;
-        document.getElementById(
-    "txtTotalFarmers"
-).innerText =
-    s.totalFarmers;
 
-        document.getElementById(
-            "txtTotalMilk"
-        ).innerText =
-            s.totalMilk.toFixed(2) +
-            " L";
+        // Safely handle missing values
+        const totalMilk = Number(s.totalMilk) || 0;
+        const totalAmount = Number(s.totalAmount) || 0;
+        const totalFarmers = Number(s.totalFarmers) || 0;
 
-        document.getElementById(
-            "txtTotalAmount"
-        ).innerText =
-            "₹ " +
-            s.totalAmount.toFixed(2);
+        const morningMilk = Number(s.morningMilk) || 0;
+        const morningAmount = Number(s.morningAmount) || 0;
+        const morningFarmers = Number(s.morningFarmers) || 0;
 
-        document.getElementById(
-            "lblMorningMilk"
-        ).innerText =
-            s.morningMilk.toFixed(2) +
-            " L";
+        const eveningMilk = Number(s.eveningMilk) || 0;
+        const eveningAmount = Number(s.eveningAmount) || 0;
+        const eveningFarmers = Number(s.eveningFarmers) || 0;
 
-        document.getElementById(
-            "lblMorningAmount"
-        ).innerText =
-            "₹ " +
-            s.morningAmount.toFixed(2);
+        // ==================================
+        // TOTAL DASHBOARD STATISTICS
+        // ==================================
 
-        document.getElementById(
-            "lblMorningFarmers"
-        ).innerText =
-            s.morningFarmers;
+        document.getElementById("txtTotalMilk").innerText =
+            totalMilk.toFixed(2) + " L";
 
-        document.getElementById(
-            "lblEveningMilk"
-        ).innerText =
-            s.eveningMilk.toFixed(2) +
-            " L";
+        document.getElementById("txtTotalFarmers").innerText =
+            totalFarmers;
 
-        document.getElementById(
-            "lblEveningAmount"
-        ).innerText =
-            "₹ " +
-            s.eveningAmount.toFixed(2);
+        document.getElementById("txtTotalAmount").innerText =
+            "₹ " + totalAmount.toFixed(2);
 
-        document.getElementById(
-            "lblEveningFarmers"
-        ).innerText =
-            s.eveningFarmers;
+        // ==================================
+        // MORNING SESSION
+        // ==================================
+
+        document.getElementById("lblMorningMilk").innerText =
+            morningMilk.toFixed(2) + " L";
+
+        document.getElementById("lblMorningAmount").innerText =
+            "₹ " + morningAmount.toFixed(2);
+
+        document.getElementById("lblMorningFarmers").innerText =
+            morningFarmers;
+
+        // ==================================
+        // EVENING SESSION
+        // ==================================
+
+        document.getElementById("lblEveningMilk").innerText =
+            eveningMilk.toFixed(2) + " L";
+
+        document.getElementById("lblEveningAmount").innerText =
+            "₹ " + eveningAmount.toFixed(2);
+
+        document.getElementById("lblEveningFarmers").innerText =
+            eveningFarmers;
 
     } catch (err) {
-        console.log(err);
+
+        console.error("Dashboard API Error:", err);
+        alert("Unable to load dashboard statistics. Please try again.");
+
     }
 }
-/*pdf generation js script*/
+
+
+// ==========================================
+// 2. DATE FILTER
+// ==========================================
+
+async function filterDashboardData() {
+
+    const fromDate =
+        document.getElementById("fromDate").value;
+
+    const toDate =
+        document.getElementById("toDate").value;
+
+    if (!fromDate || !toDate) {
+        alert("Please select both dates.");
+        return;
+    }
+
+    if (fromDate > toDate) {
+        alert("From Date cannot be greater than To Date.");
+        return;
+    }
+
+    await loadDashboardData(fromDate, toDate);
+}
+
+
+// ==========================================
+// 3. INITIAL DASHBOARD LOAD
+// ==========================================
+
+document.addEventListener("DOMContentLoaded", function () {
+
+    // Load all collection statistics for
+    // the currently authenticated tenant
+    loadDashboardData();
+
+});
+
+
+// ==========================================
+// 4. PDF DOWNLOAD
+// ==========================================
+
 function downloadDashboardPDF() {
 
     const fromDate =
@@ -299,21 +355,31 @@ function downloadDashboardPDF() {
         return;
     }
 
+    if (fromDate > toDate) {
+        alert("From Date cannot be greater than To Date.");
+        return;
+    }
+
     const element =
         document.getElementById("dashboardPDF");
 
     const options = {
+
         margin: 10,
+
         filename:
             `Dashboard_Report_${fromDate}_to_${toDate}.pdf`,
+
         image: {
             type: "jpeg",
             quality: 0.98
         },
+
         html2canvas: {
             scale: 2,
             useCORS: true
         },
+
         jsPDF: {
             unit: "mm",
             format: "a4",
@@ -326,8 +392,14 @@ function downloadDashboardPDF() {
         .from(element)
         .save();
 }
-/*for live date and time on dashbaord*/
+
+
+// ==========================================
+// 5. LIVE DATE AND TIME
+// ==========================================
+
 function updateDateTime() {
+
     const now = new Date();
 
     document.getElementById("liveDate").innerHTML =
@@ -339,13 +411,20 @@ function updateDateTime() {
 
     document.getElementById("liveTime").innerHTML =
         "🕒 " + now.toLocaleTimeString("en-IN");
+
 }
 
 updateDateTime();
+
 setInterval(updateDateTime, 1000);
-/*collection agent logout popup*/
+
+
+// ==========================================
+// 6. COLLECTION AGENT LOGOUT
+// ==========================================
+
 document.querySelector(".logout")
-?.addEventListener("click", function(e){
+?.addEventListener("click", function(e) {
 
     e.preventDefault();
 
@@ -353,18 +432,16 @@ document.querySelector(".logout")
         "Are you sure you want to logout?"
     );
 
-    if(confirmLogout){
+    if (confirmLogout) {
 
-        alert(
-            "Successfully logged out."
-        );
+        window.location.href = "/logout";
 
-        window.location.href =
-            "/logout";
     }
 
 });
+
 </script>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 </body>
 </html>

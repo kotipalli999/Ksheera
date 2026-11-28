@@ -34,10 +34,10 @@ href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
 
     <!-- 2. మెయిన్ కంటెంట్ -->
     <div class="main-content">
-        
+
         <header style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; border-bottom: 1px solid #e2e8f0; padding-bottom: 15px;">
             <h1>📒 Farmer Ledger Account</h1>
-            
+
             <div class="agent-welcome-badge" style="text-align: right; background: #FEFCE8; padding: 8px 15px; border-radius: 10px; border: 1px solid #E2E8F0;">
                 <span style="font-size: 14px; font-weight: 600; color: #15803D; display: block;">👤 {{agent.name}}</span>
                 <span style="font-size: 11px; color: #64748B; display: block; margin-top: 2px;">🏢 {{agent.centerName}}</span>
@@ -241,157 +241,134 @@ href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
 </div>
     <!-- 🛠️ PDF జనరేషన్ కొరకు క్లయింట్ సైడ్ లైబ్రరీ CDN -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.9.3/html2pdf.bundle.min.js"></script>
-    
+
     <script>
         // డ్యాష్‌బోర్డ్ ఓపెన్ అవ్వగానే డెమో కోసం డిఫాల్ట్ తేదీలను సెట్ చేయడం
         document.addEventListener("DOMContentLoaded", () => {
             const today = new Date().toISOString().split('T')[0];
             document.getElementById('toDate').value = today;
-            
+
             const pastDate = new Date();
             pastDate.setDate(pastDate.getDate() - 10); // గత 10 రోజుల రిపోర్ట్ డిఫాల్ట్
             document.getElementById('fromDate').value = pastDate.toISOString().split('T')[0];
         });
 
-        async function fetchLedgerData() {
-    const searchInput =
-        document.getElementById("searchFarmer")
-            .value.trim();
 
-    const fromDate =
-        document.getElementById("fromDate")
-            .value;
-
-    const toDate =
-        document.getElementById("toDate")
-            .value;
+async function fetchLedgerData() {
+    const searchInput = document.getElementById("searchFarmer").value.trim();
+    const fromDate = document.getElementById("fromDate").value;
+    const toDate = document.getElementById("toDate").value;
 
     if (!searchInput) {
-        alert(
-            "దయచేసి రైతు కోడ్ (FRM0001) లేదా పేరు నమోదు చేయండి."
-        );
+        alert("Please enter Farmer ID or Name.");
         return;
     }
 
     try {
-        const response =
-            await fetch(
-                `/api/farmer-ledger?farmer=${encodeURIComponent(searchInput)}&fromDate=${fromDate}&toDate=${toDate}`
-            );
+        const response = await fetch(
+            `/api/farmer-ledger?farmer=${encodeURIComponent(searchInput)}&fromDate=${fromDate}&toDate=${toDate}`
+        );
 
-        const data =
-            await response.json();
+        const data = await response.json();
+
+        console.log("Farmer Ledger API Response:", data);
 
         if (!data.success) {
-            alert(data.message);
+            alert(data.message || "Unable to fetch ledger.");
             return;
         }
-        document.getElementById(
-    "farmerName"
-).innerText =
-    `${data.farmer.farmerId} - ${data.farmer.name}`;
 
-document.getElementById(
-    "farmerMobile"
-).innerText =
-    data.farmer.mobile || "-";
+        // Farmer Profile
+        document.getElementById("farmerName").innerText =
+            `${data.farmer.farmerId} - ${data.farmer.name}`;
 
-document.getElementById(
-    "farmerMilkType"
-).innerText =
-    data.farmer.preferredMilkType || "-";
+        document.getElementById("farmerMobile").innerText =
+            data.farmer.mobile || "-";
 
-document.getElementById(
-    "farmerBank"
-).innerText =
-    data.farmer.bankAccount ||
-    "Not Added";
+        document.getElementById("farmerMilkType").innerText =
+            data.farmer.preferredMilkType || "-";
 
-        document.getElementById(
-            "sumLiters"
-        ).innerText =
-            data.summary.totalLiters +
-            " L";
+        document.getElementById("farmerBank").innerText =
+            data.farmer.bankAccount || "Not Added";
 
-        document.getElementById(
-            "sumGross"
-        ).innerText =
-            "₹ " +
-            data.summary.grossAmount;
+        // Overall Summary
+        const summary = data.summary || {};
 
-        document.getElementById(
-            "sumAdvance"
-        ).innerText =
-            "₹ " +
-            data.summary.totalAdvance;
+        document.getElementById("sumLiters").innerText =
+            (summary.totalLiters || 0) + " L";
 
-        document.getElementById(
-            "sumPaid"
-        ).innerText =
-            "₹ " +
-            data.summary.paidAmount;
+        document.getElementById("sumGross").innerText =
+            "₹ " + (summary.grossAmount || 0);
 
-        document.getElementById(
-            "sumBalance"
-        ).innerText =
-            "₹ " +
-            data.summary.netBalance;
+        document.getElementById("sumAdvance").innerText =
+            "₹ " + (summary.totalAdvance || 0);
 
-        document.getElementById(
-            "subMorningMilk"
-        ).innerText =
-            data.summary.morningMilk +
-            " L";
+        document.getElementById("sumPaid").innerText =
+            "₹ " + (summary.paidAmount || 0);
 
-        document.getElementById(
-            "subMorningAmount"
-        ).innerText =
-            "₹ " +
-            data.summary.morningAmount;
+        document.getElementById("sumBalance").innerText =
+            "₹ " + (summary.netBalance || 0);
 
-        document.getElementById(
-            "subEveningMilk"
-        ).innerText =
-            data.summary.eveningMilk +
-            " L";
+        // Morning Session Summary
+        document.getElementById("subMorningMilk").innerText =
+            (summary.morningMilk || 0) + " L";
 
-        document.getElementById(
-            "subEveningAmount"
-        ).innerText =
-            "₹ " +
-            data.summary.eveningAmount;
+        document.getElementById("subMorningAmount").innerText =
+            "₹ " + (summary.morningAmount || 0);
 
-        const tbody =
-            document.getElementById(
-                "ledgerTableBody"
-            );
+        // Evening Session Summary
+        document.getElementById("subEveningMilk").innerText =
+            (summary.eveningMilk || 0) + " L";
 
+        document.getElementById("subEveningAmount").innerText =
+            "₹ " + (summary.eveningAmount || 0);
+
+        // Ledger Table
+        const tbody = document.getElementById("ledgerTableBody");
         tbody.innerHTML = "";
 
-        data.ledgerEntries.forEach(
-            item => {
-                tbody.innerHTML += `
-                    <tr>
-    <td>${new Date(item.collectionDate).toLocaleDateString()}</td>
-    <td>${item.session}</td>
-    <td>${item.milkType}</td>
-    <td>${item.liters} L</td>
-    <td>${item.fat} / ${item.snf}</td>
-    <td>₹ ${item.rate}</td>
-    <td>₹ ${item.totalAmount}</td>
-    <td>₹ ${item.advanceAdjusted ?? 0}</td>
-    <td>₹ ${item.paidAmount ?? 0}</td>
-    <td>₹ ${item.balance ?? 0}</td>
-</tr>
-                `;
+        if (!data.ledgerEntries || data.ledgerEntries.length === 0) {
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="10" style="text-align:center;padding:20px;">
+                        No milk collection records found.
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+
+        data.ledgerEntries.forEach(item => {
+
+            const session = (item.session || "").trim().toLowerCase();
+
+            let sessionDisplay = item.session || "Unknown";
+
+            if (session === "morning") {
+                sessionDisplay = "🌅 Morning";
+            } else if (session === "evening") {
+                sessionDisplay = "🌙 Evening";
             }
-        );
+
+            tbody.innerHTML += `
+                <tr>
+                    <td>${new Date(item.collectionDate).toLocaleDateString()}</td>
+                    <td>${sessionDisplay}</td>
+                    <td>${item.milkType || "-"}</td>
+                    <td>${item.liters || 0} L</td>
+                    <td>${item.fat || 0} / ${item.snf || 0}</td>
+                    <td>₹ ${item.rate || 0}</td>
+                    <td>₹ ${item.totalAmount || 0}</td>
+                    <td>₹ ${item.advanceAdjusted || 0}</td>
+                    <td>₹ ${item.paidAmount || 0}</td>
+                    <td>₹ ${item.balance || 0}</td>
+                </tr>
+            `;
+        });
 
     } catch (error) {
-        console.error(
-            "డేటా లోడ్ చేయడంలో లోపం సంభవించింది:",
-            error
-        );
+        console.error("Ledger loading error:", error);
+        alert("Error loading farmer ledger. Check browser console.");
     }
 }
         // 📄 క్లియర్ ల్యాండ్‌స్కేప్ ప్రింట్ వ్యూతో PDF డౌన్‌లోడ్ ఫంక్షన్//

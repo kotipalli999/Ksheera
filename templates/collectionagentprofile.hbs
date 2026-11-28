@@ -130,73 +130,75 @@ href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
 
     </div>
     <script>
+
+function getTodayIST() {
+    return new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Kolkata",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit"
+    }).format(new Date());
+}
+
 async function loadTodayStats() {
     try {
-        const today = new Date()
-            .toISOString()
-            .split("T")[0];
+        const today = getTodayIST();
 
         const response = await fetch(
-            `/api/dashboard-stats?fromDate=${today}&toDate=${today}`
+            `/api/dashboard-stats?fromDate=${today}&toDate=${today}`,
+            {
+                credentials: "same-origin"
+            }
         );
+
+        if (!response.ok) {
+            throw new Error(`API Error: ${response.status}`);
+        }
 
         const data = await response.json();
 
-        if (!data.success) return;
+        console.log("Dashboard API Response:", data);
+
+        if (!data.success || !data.stats) {
+            console.error("Dashboard stats unavailable:", data);
+            return;
+        }
 
         const stats = data.stats;
-        document.getElementById("txtTotalFarmers")
-    .textContent =
-    stats.totalFarmers || 0;
 
+        document.getElementById("txtTotalFarmers").textContent =
+            stats.totalFarmers ?? 0;
 
-        document.getElementById("txtTotalMilk")
-            .textContent =
-            (stats.totalMilk || 0).toFixed(2) + " L";
+        document.getElementById("txtTotalMilk").textContent =
+            Number(stats.totalMilk || 0).toFixed(2) + " L";
 
-        document.getElementById("txtTotalAmount")
-            .textContent =
-            "₹ " +
-            (stats.totalAmount || 0).toFixed(2);
+        document.getElementById("txtTotalAmount").textContent =
+            "₹ " + Number(stats.totalAmount || 0).toFixed(2);
 
-        document.getElementById("lblMorningMilk")
-            .textContent =
-            (stats.morningMilk || 0).toFixed(2) + " L";
+        document.getElementById("lblMorningMilk").textContent =
+            Number(stats.morningMilk || 0).toFixed(2) + " L";
 
-        document.getElementById("lblMorningAmount")
-            .textContent =
-            "₹ " +
-            (stats.morningAmount || 0).toFixed(2);
+        document.getElementById("lblMorningAmount").textContent =
+            "₹ " + Number(stats.morningAmount || 0).toFixed(2);
 
-        document.getElementById("lblMorningFarmers")
-            .textContent =
-            stats.morningFarmers || 0;
+        document.getElementById("lblMorningFarmers").textContent =
+            stats.morningFarmers ?? 0;
 
-        document.getElementById("lblEveningMilk")
-            .textContent =
-            (stats.eveningMilk || 0).toFixed(2) + " L";
+        document.getElementById("lblEveningMilk").textContent =
+            Number(stats.eveningMilk || 0).toFixed(2) + " L";
 
-        document.getElementById("lblEveningAmount")
-            .textContent =
-            "₹ " +
-            (stats.eveningAmount || 0).toFixed(2);
+        document.getElementById("lblEveningAmount").textContent =
+            "₹ " + Number(stats.eveningAmount || 0).toFixed(2);
 
-        document.getElementById("lblEveningFarmers")
-            .textContent =
-            stats.eveningFarmers || 0;
+        document.getElementById("lblEveningFarmers").textContent =
+            stats.eveningFarmers ?? 0;
 
     } catch (err) {
-        console.error(
-            "Failed to load today's dashboard stats:",
-            err
-        );
+        console.error("Failed to load today's dashboard stats:", err);
     }
 }
 
-document.addEventListener(
-    "DOMContentLoaded",
-    loadTodayStats
-);
+document.addEventListener("DOMContentLoaded", loadTodayStats);
 </script>
 </body>
 </html>

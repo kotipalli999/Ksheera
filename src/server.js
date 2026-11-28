@@ -420,7 +420,7 @@ app.post("/farmerlogin", async (req, res) => {
   try {
     const { username, password } = req.body;
     const { Farmer } = req.models;
-    
+
     const farmer = await Farmer.findOne({ username: username.trim() });
 
     if (!farmer) {
@@ -618,7 +618,7 @@ const { CollectionAgent } = require("./mongodb");
     console.log("Step 2");
     const totalFarmersCount = await Farmer.countDocuments({});
     console.log("Step 3");
-    
+
     // Today's date range
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
@@ -1280,47 +1280,134 @@ res.redirect("/milkcollection");
 // COLLECTION AGENT → EDIT MILK COLLECTION PAGE
 // ==========================================================
 
+// ==========================================================
+// COLLECTION AGENT → EDIT MILK COLLECTION
+// TENANT-SAFE (DB PER TENANT)
+// ==========================================================
+
 app.get("/milkcollection/edit/:id", isAgentLoggedIn, async (req, res) => {
-
     try {
-
         const { Farmer, MilkCollection } = req.models;
 
-        const collection = await MilkCollection.findById(req.params.id).lean();
+        // Validate collection ID
+        const ObjectId = MilkCollection.db.base.Types.ObjectId;
 
-        if (!collection) {
-            return res.send("Milk Collection Not Found.");
+        if (!ObjectId.isValid(req.params.id)) {
+            return res.status(400).send("Invalid Milk Collection ID.");
         }
 
-        const farmers = await Farmer.find()
-            .sort({ farmerName: 1 })
+        // Get collection from the logged-in tenant database
+        const collection = await MilkCollection
+            .findById(req.params.id)
             .lean();
 
-        res.render("editmilkcollection", {
+        if (!collection) {
+            return res.status(404).send("Milk Collection Not Found.");
+        }
 
+        // Get farmers from the same tenant database
+        const farmers = await Farmer.find()
+            .sort({ name: 1 })
+            .lean();
+
+        // Match ObjectId with farmer _id safely
+        const selectedFarmerId = collection.farmerId
+            ? String(collection.farmerId)
+            : "";
+
+        const farmersForView = farmers.map(farmer => ({
+            ...farmer,
+            isSelected:
+                String(farmer._id) === selectedFarmerId
+        }));
+
+        // Format date for HTML date input
+        if (collection.collectionDate) {
+            collection.collectionDate = new Date(
+                collection.collectionDate
+            ).toISOString().slice(0, 10);
+        }
+
+        // Load collection history from this tenant
+        const collections = await MilkCollection.find()
+            .sort({ collectionDate: -1 })
+            .lean();
+
+        return res.render("collections", {
             collection,
+            farmers: farmersForView,
+            collections,
 
-            farmers
-
+            tenantId: req.session.tenantId,
+            tenantName: req.session.tenantName,
+            centerName: req.session.centerName,
+            village: req.session.village,
+            agent: req.session.agent
         });
 
     } catch (error) {
-
-        console.log("Edit Milk Collection Error:", error);
-
-        res.status(500).send("Edit Milk Collection Error");
-
+        console.error("Edit Milk Collection Error:", error);
+        return res.status(500).send("Edit Milk Collection Error");
     }
+});
+// ==========================================================
+// COLLECTION AGENT → GET FARMER DETAILS
+// TENANT-SAFE API (DB PER TENANT)
+// Used for Farmer Details Popup
+// ==========================================================
 
+app.get("/api/farmers/:id", isAgentLoggedIn, async (req, res) => {
+    try {
+        const { Farmer } = req.models;
+
+        // Validate Farmer ID
+        const ObjectId = Farmer.db.base.Types.ObjectId;
+
+        if (!ObjectId.isValid(req.params.id)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid Farmer ID"
+            });
+        }
+
+        // Fetch farmer only from the logged-in tenant database
+        const farmer = await Farmer.findById(req.params.id)
+            .select("farmerId name mobile village address")
+            .lean();
+
+        if (!farmer) {
+            return res.status(404).json({
+                success: false,
+                message: "Farmer Not Found"
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            farmer
+        });
+
+    } catch (error) {
+        console.error("Get Farmer Details Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to fetch farmer details"
+        });
+    }
 });
 // ==========================================================
 // COLLECTION AGENT → UPDATE MILK COLLECTION
 // ==========================================================
 
+// ==========================================================
+// COLLECTION AGENT → UPDATE MILK COLLECTION
+// TENANT-SAFE ROUTE (DB PER TENANT)
+// ==========================================================
+
 app.post("/milkcollection/update/:id", isAgentLoggedIn, async (req, res) => {
-
     try {
-
+        // Get models from the logged-in tenant's database
         const { Farmer, MilkCollection } = req.models;
 
         const {
@@ -1332,53 +1419,101 @@ app.post("/milkcollection/update/:id", isAgentLoggedIn, async (req, res) => {
             rate
         } = req.body;
 
+        // Validate MongoDB IDs
+        const ObjectId = Farmer.db.base.Types.ObjectId;
+
+        if (
+            !ObjectId.isValid(req.params.id) ||
+            !ObjectId.isValid(farmerId)
+        ) {
+            return res.status(400).send("Invalid Collection or Farmer ID.");
+        }
+
+        // Validate required fields
+        if (
+            !session ||
+            liters === "" || liters == null ||
+            fat === "" || fat == null ||
+            snf === "" || snf == null ||
+            rate === "" || rate == null
+        ) {
+            return res.status(400).send("All fields are required.");
+        }
+
+        const numericLiters = Number(liters);
+        const numericFat = Number(fat);
+        const numericSnf = Number(snf);
+        const numericRate = Number(rate);
+
+        if (
+            !Number.isFinite(numericLiters) ||
+            !Number.isFinite(numericFat) ||
+            !Number.isFinite(numericSnf) ||
+            !Number.isFinite(numericRate) ||
+            numericLiters <= 0 ||
+            numericFat < 0 ||
+            numericSnf < 0 ||
+            numericRate < 0
+        ) {
+            return res.status(400).send("Invalid milk collection values.");
+        }
+
+        // Find collection only in the current tenant database
+        const collection = await MilkCollection.findById(req.params.id);
+
+        if (!collection) {
+            return res.status(404).send("Milk Collection Not Found.");
+        }
+
+        // Find farmer only in the current tenant database
         const farmer = await Farmer.findById(farmerId);
 
         if (!farmer) {
-            return res.send("Farmer Not Found.");
+            return res.status(404).send("Farmer Not Found.");
         }
 
-        const totalAmount =
-            Number(liters) * Number(rate);
+        // Keep the old farmer ID for ledger recalculation
+        const oldFarmerId = String(collection.farmerId);
 
-        await MilkCollection.findByIdAndUpdate(
-            req.params.id,
-            {
+        // Calculate total amount
+        const totalAmount = numericLiters * numericRate;
 
-                farmerId: farmer._id,
+        // Update collection fields
+        collection.farmerId = farmer._id;
+        collection.farmerCode = farmer.farmerId;
+        collection.farmerName = farmer.name;
+        collection.village = farmer.village;
 
-                farmerName: farmer.name,
+        collection.session = session;
+        collection.liters = numericLiters;
+        collection.fat = numericFat;
+        collection.snf = numericSnf;
+        collection.rate = numericRate;
+        collection.totalAmount = totalAmount;
 
-                village: farmer.village,
+        // Save within the current tenant database
+        await collection.save();
 
-                session,
+        // Recalculate balances for old and new farmers
+        const farmerIdsToRecalculate = [
+            ...new Set([
+                oldFarmerId,
+                String(farmer._id)
+            ])
+        ];
 
-                liters: Number(liters),
+        for (const id of farmerIdsToRecalculate) {
+            await recalculateFarmer(id, req.models);
+        }
 
-                fat: Number(fat),
+        console.log("Milk Collection Updated:", collection._id);
 
-                snf: Number(snf),
-
-                rate: Number(rate),
-
-                totalAmount
-
-            },
-            {
-                new: true
-            }
-        );
-
-        res.redirect("/milkcollection");
+        return res.redirect("/milkcollection");
 
     } catch (error) {
-
-        console.log("Update Milk Collection Error:", error);
-
-        res.status(500).send("Update Milk Collection Error");
-
+        console.error("Update Milk Collection Error:", error);
+        return res.status(500).send("Update Milk Collection Error");
     }
-
 });
 // ==========================================================
 // COLLECTION AGENT → DELETE MILK COLLECTION
@@ -1397,7 +1532,7 @@ app.get("/milkcollection/delete/:id", isAgentLoggedIn, async (req, res) => {
     } catch (error) {
 
         console.log("Delete Milk Collection Error:", error);
-        
+
         res.status(500).send("Delete Milk Collection Error");
 
     }
@@ -1547,66 +1682,407 @@ app.get("/agent/farmer-ledger/:farmerId", isAgentLoggedIn, async (req, res) => {
 
 });
 
-/* Dashboard Stats API */
-app.get("/api/dashboard-stats", isAgentLoggedIn, async (req, res) => {
-  try {
-    const { MilkCollection } = req.models;
-    const { fromDate, toDate } = req.query;
 
-    const filter = {};
+/* =========================================
+   FARMER LEDGER - TENANT-SPECIFIC API
+========================================= */
 
-    if (fromDate && toDate) {
-      filter.collectionDate = {
-        $gte: new Date(fromDate),
-        $lte: new Date(toDate + "T23:59:59")
-      };
+app.get("/api/farmer-ledger", isAgentLoggedIn, async (req, res) => {
+
+    try {
+
+        // Get models from the authenticated tenant database
+        const { Farmer, MilkCollection, Payment } = req.models;
+
+        const { farmer: searchInput, fromDate, toDate } = req.query;
+
+        // Validate farmer search
+        if (!searchInput || !searchInput.trim()) {
+            return res.status(400).json({
+                success: false,
+                message: "Farmer ID or Name is required"
+            });
+        }
+
+        // Handle datalist values: FRM0001 - Farmer Name
+        const searchValue = searchInput.split(" - ")[0].trim();
+
+        // Escape special regex characters
+        const escapedSearch = searchValue.replace(
+            /[.*+?^${}()|[\]\\]/g,
+            "\\$&"
+        );
+
+        // Find farmer inside current tenant
+        const farmer = await Farmer.findOne({
+            $or: [
+                { farmerId: searchValue },
+                { name: new RegExp(escapedSearch, "i") }
+            ]
+        }).lean();
+
+        if (!farmer) {
+            return res.status(404).json({
+                success: false,
+                message: "Farmer not found"
+            });
+        }
+
+        // ======================================
+        // FARMER ID MATCHING
+        // ======================================
+
+        const farmerIdPath = MilkCollection.schema.path("farmerId");
+
+        let farmerQuery = {};
+
+        if (farmerIdPath && farmerIdPath.instance === "ObjectId") {
+
+            farmerQuery.farmerId = farmer._id;
+
+        } else {
+
+            const farmerIds = [
+                farmer.farmerId,
+                farmer._id.toString()
+            ].filter(Boolean);
+
+            farmerQuery.farmerId = {
+                $in: [...new Set(farmerIds)]
+            };
+        }
+
+        // ======================================
+        // DATE FILTER
+        // ======================================
+
+        if (fromDate || toDate) {
+
+            const dateFilter = {};
+
+            if (fromDate) {
+
+                const startDate = new Date(`${fromDate}T00:00:00`);
+
+                if (isNaN(startDate.getTime())) {
+                    return res.status(400).json({
+                        success: false,
+                        message: "Invalid From Date"
+                    });
+                }
+
+                dateFilter.$gte = startDate;
+            }
+
+            if (toDate) {
+
+                const endDate = new Date(`${toDate}T00:00:00`);
+
+                if (isNaN(endDate.getTime())) {
+                    return res.status(400).json({
+                        success: false,
+                        message: "Invalid To Date"
+                    });
+                }
+
+                // Exclusive next-day boundary
+                endDate.setDate(endDate.getDate() + 1);
+
+                dateFilter.$lt = endDate;
+            }
+
+            if (
+                fromDate &&
+                toDate &&
+                fromDate > toDate
+            ) {
+                return res.status(400).json({
+                    success: false,
+                    message: "From Date cannot be greater than To Date"
+                });
+            }
+
+            farmerQuery.collectionDate = dateFilter;
+        }
+
+        // ======================================
+        // FETCH MILK COLLECTIONS
+        // ======================================
+
+        const ledgerEntries = await MilkCollection.find(
+            farmerQuery
+        )
+        .sort({
+            collectionDate: -1,
+            createdAt: -1
+        })
+        .lean();
+
+        // ======================================
+        // INITIALIZE SUMMARY
+        // ======================================
+
+        const summary = {
+
+            totalLiters: 0,
+            grossAmount: 0,
+
+            totalAdvance: 0,
+            bonusAmount: 0,
+            deductionAmount: 0,
+            netPayable: 0,
+            paidAmount: 0,
+            netBalance: 0,
+
+            morningMilk: 0,
+            morningAmount: 0,
+
+            eveningMilk: 0,
+            eveningAmount: 0
+
+        };
+
+        // ======================================
+        // MILK COLLECTION SUMMARY
+        // ======================================
+
+        ledgerEntries.forEach(item => {
+
+            const liters = Number(item.liters) || 0;
+            const amount = Number(item.totalAmount) || 0;
+
+            const session = String(item.session || "")
+                .trim()
+                .toLowerCase();
+
+            summary.totalLiters += liters;
+            summary.grossAmount += amount;
+
+            if (session === "morning") {
+
+                summary.morningMilk += liters;
+                summary.morningAmount += amount;
+
+            } else if (session === "evening") {
+
+                summary.eveningMilk += liters;
+                summary.eveningAmount += amount;
+
+            }
+
+        });
+
+        // ======================================
+        // PAYMENT SUMMARY
+        // ======================================
+
+        const payment = await Payment.findOne({
+            farmerId: farmer._id
+        }).lean();
+
+        if (payment) {
+
+            summary.totalAdvance =
+                Number(payment.advanceAmount) || 0;
+
+            summary.bonusAmount =
+                Number(payment.bonusAmount) || 0;
+
+            summary.deductionAmount =
+                Number(payment.deductionAmount) || 0;
+
+            summary.netPayable =
+                Number(payment.netPayableAmount) || 0;
+
+            summary.paidAmount =
+                Number(payment.paidAmount) || 0;
+
+            summary.netBalance =
+                Number(payment.balanceDue) || 0;
+
+        }
+
+        // ======================================
+        // API RESPONSE
+        // ======================================
+
+        return res.json({
+
+            success: true,
+
+            farmer: {
+                farmerId: farmer.farmerId,
+                name: farmer.name,
+                mobile: farmer.mobile,
+                preferredMilkType: farmer.preferredMilkType,
+                bankAccount: farmer.bankAccount
+            },
+
+            summary,
+
+            ledgerEntries
+
+        });
+
+    } catch (error) {
+
+        console.error("Farmer Ledger API Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to fetch farmer ledger"
+        });
+
     }
 
-    const collections = await MilkCollection.find(filter);
+});
 
-    let stats = {
-      totalMilk: 0,
-      totalAmount: 0,
-      totalFarmers: 0,
-      morningMilk: 0,
-      morningAmount: 0,
-      morningFarmers: 0,
-      eveningMilk: 0,
-      eveningAmount: 0,
-      eveningFarmers: 0
-    };
 
-    const totalFarmerSet = new Set();
-    const morningSet = new Set();
-    const eveningSet = new Set();
 
-    collections.forEach(item => {
-      totalFarmerSet.add(item.farmerId.toString());
-      stats.totalMilk += item.liters || 0;
-      stats.totalAmount += item.totalAmount || 0;
+/* Dashboard Stats API */
 
-      if (item.session === "Morning") {
-        stats.morningMilk += item.liters || 0;
-        stats.morningAmount += item.totalAmount || 0;
-        morningSet.add(item.farmerId.toString());
-      }
 
-      if (item.session === "Evening") {
-        stats.eveningMilk += item.liters || 0;
-        stats.eveningAmount += item.totalAmount || 0;
-        eveningSet.add(item.farmerId.toString());
-      }
-    });
+app.get("/api/dashboard-stats", isAgentLoggedIn, async (req, res) => {
+    try {
+        const { MilkCollection } = req.models;
+        const { fromDate, toDate } = req.query;
 
-    stats.totalFarmers = totalFarmerSet.size;
-    stats.morningFarmers = morningSet.size;
-    stats.eveningFarmers = eveningSet.size;
+        if (!MilkCollection) {
+            throw new Error("MilkCollection model unavailable");
+        }
 
-    res.json({ success: true, stats });
-  } catch (err) {
-    console.log(err);
-    res.json({ success: false });
-  }
+        const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+
+        function isValidDate(value) {
+            if (!datePattern.test(value)) return false;
+
+            const [year, month, day] = value.split("-").map(Number);
+            const date = new Date(Date.UTC(year, month - 1, day));
+
+            return date.getUTCFullYear() === year &&
+                date.getUTCMonth() === month - 1 &&
+                date.getUTCDate() === day;
+        }
+
+        // Build tenant-specific collection filter
+        const filter = {};
+
+        // Apply date filter only when both dates are provided
+        if (fromDate && toDate) {
+
+            if (
+                !isValidDate(fromDate) ||
+                !isValidDate(toDate) ||
+                fromDate > toDate
+            ) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid date range."
+                });
+            }
+
+            // India timezone boundaries
+            const startDate = new Date(
+                `${fromDate}T00:00:00+05:30`
+            );
+
+            const endDate = new Date(
+                `${toDate}T00:00:00+05:30`
+            );
+
+            endDate.setUTCDate(endDate.getUTCDate() + 1);
+
+            filter.createdAt = {
+                $gte: startDate,
+                $lt: endDate
+            };
+
+        } else if (fromDate || toDate) {
+
+            return res.status(400).json({
+                success: false,
+                message: "Both dates are required."
+            });
+        }
+
+        // Fetch collections from the current tenant database
+        const collections = await MilkCollection.find(filter).lean();
+
+        const stats = {
+            totalMilk: 0,
+            totalAmount: 0,
+            totalFarmers: 0,
+
+            morningMilk: 0,
+            morningAmount: 0,
+            morningFarmers: 0,
+
+            eveningMilk: 0,
+            eveningAmount: 0,
+            eveningFarmers: 0
+        };
+
+        const totalFarmerSet = new Set();
+        const morningSet = new Set();
+        const eveningSet = new Set();
+
+        collections.forEach(item => {
+
+            const farmerId = item.farmerId?.toString();
+            const liters = Number(item.liters) || 0;
+            const amount = Number(item.totalAmount) || 0;
+
+            const session = String(item.session || "")
+                .trim()
+                .toLowerCase();
+
+            // Overall totals
+            stats.totalMilk += liters;
+            stats.totalAmount += amount;
+
+            if (farmerId) {
+                totalFarmerSet.add(farmerId);
+            }
+
+            // Morning totals
+            if (session === "morning") {
+                stats.morningMilk += liters;
+                stats.morningAmount += amount;
+
+                if (farmerId) {
+                    morningSet.add(farmerId);
+                }
+            }
+
+            // Evening totals
+            if (session === "evening") {
+                stats.eveningMilk += liters;
+                stats.eveningAmount += amount;
+
+                if (farmerId) {
+                    eveningSet.add(farmerId);
+                }
+            }
+        });
+
+        stats.totalFarmers = totalFarmerSet.size;
+        stats.morningFarmers = morningSet.size;
+        stats.eveningFarmers = eveningSet.size;
+
+        return res.json({
+            success: true,
+            stats
+        });
+
+    } catch (error) {
+
+        console.error("Dashboard Stats API Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to fetch dashboard statistics."
+        });
+    }
 });
 
 /* 🚜 Farmers Management */
@@ -1875,7 +2351,7 @@ app.post("/agent/collections", isAgentLoggedIn, async (req, res) => {
 app.get("/agent/edit-collection/:id", isAgentLoggedIn, async (req, res) => {
   try {
     const { Farmer, MilkCollection } = req.models;
-    
+
     const collection = await MilkCollection.findById(req.params.id).lean();
     const farmers = await Farmer.find().sort({ name: 1 }).lean();
     const collectionsList = await MilkCollection.find().populate("farmerId").sort({ createdAt: -1 }).lean();
@@ -1977,7 +2453,7 @@ app.post("/agent/update-collection/:id", isAgentLoggedIn, async (req, res) => {
 app.get("/agent/delete-collection/:id", isAgentLoggedIn, async (req, res) => {
   try {
     const { MilkCollection } = req.models;
-    
+
     const collection = await MilkCollection.findById(req.params.id);
 
     if (!collection) {
@@ -1986,7 +2462,7 @@ app.get("/agent/delete-collection/:id", isAgentLoggedIn, async (req, res) => {
 
     const farmerId = collection.farmerId;
     await MilkCollection.findByIdAndDelete(req.params.id);
-    
+
     // ✅ FIXED: Pass req.models for tenant-aware recalculation
     await recalculateFarmer(farmerId, req.models);
 
@@ -2001,7 +2477,7 @@ app.get("/agent/delete-collection/:id", isAgentLoggedIn, async (req, res) => {
 app.post("/agent/delete-collection/:id", isAgentLoggedIn, async (req, res) => {
   try {
     const { MilkCollection } = req.models;
-    
+
     const collection = await MilkCollection.findById(req.params.id);
 
     if (!collection) {
@@ -2010,7 +2486,7 @@ app.post("/agent/delete-collection/:id", isAgentLoggedIn, async (req, res) => {
 
     const farmerId = collection.farmerId;
     await MilkCollection.findByIdAndDelete(req.params.id);
-    
+
     // ✅ FIXED: Pass req.models for tenant-aware recalculation
     await recalculateFarmer(farmerId, req.models);
 
@@ -2193,7 +2669,7 @@ app.post('/agent/fat-rate', isAgentLoggedIn, async (req, res) => {
 app.get('/agent/fat-rates/:milkType', isAgentLoggedIn, async (req, res) => {
   try {
     const { FatRate } = req.models;
-    
+
     const slabs = await FatRate.find({
       milkType: req.params.milkType
     }).sort({ effectiveFrom: -1, fatFrom: 1 });
@@ -2334,7 +2810,7 @@ app.get('/milkcollection/fat-rate', isAgentLoggedIn, async (req, res) => {
 app.get("/agent/farmer-ledger", isAgentLoggedIn, async (req, res) => {
   try {
     const { Farmer } = req.models;
-    
+
     const farmers = await Farmer.find().sort({ farmerId: 1 });
 
     res.render("farmerledger", {
@@ -2359,84 +2835,6 @@ app.get("/agent/farmer-ledger", isAgentLoggedIn, async (req, res) => {
   } catch (err) {
     console.log(err);
     res.send("Unable to load Farmer Ledger.");
-  }
-});
-
-app.get("/api/farmer-ledger", isAgentLoggedIn, async (req, res) => {
-  try {
-    const { Farmer, MilkCollection, Payment } = req.models;
-    const { farmer, fromDate, toDate } = req.query;
-
-    const farmerData = await Farmer.findOne({
-      $or: [
-        { farmerId: farmer.toUpperCase() },
-        { name: new RegExp(farmer, "i") }
-      ]
-    });
-
-    if (!farmerData) {
-      return res.json({ success: false, message: "Farmer not found." });
-    }
-
-    const filter = { farmerId: farmerData._id };
-
-    if (fromDate && toDate) {
-      filter.collectionDate = {
-        $gte: new Date(fromDate),
-        $lte: new Date(toDate + "T23:59:59")
-      };
-    }
-
-    const ledgerEntries = await MilkCollection.find(filter).sort({ collectionDate: -1 });
-
-    /* Payment Summary */
-    const payment = await Payment.findOne({ farmerId: farmerData._id });
-
-    let summary = {
-      totalLiters: 0,
-      grossAmount: 0,
-      totalAdvance: 0,
-      bonusAmount: 0,
-      deductionAmount: 0,
-      netPayable: 0,
-      paidAmount: 0,
-      netBalance: 0,
-      morningMilk: 0,
-      morningAmount: 0,
-      eveningMilk: 0,
-      eveningAmount: 0
-    };
-
-    /* Milk Summary */
-    ledgerEntries.forEach(item => {
-      summary.totalLiters += item.liters || 0;
-      summary.grossAmount += item.totalAmount || 0;
-
-      if (item.session === "Morning") {
-        summary.morningMilk += item.liters || 0;
-        summary.morningAmount += item.totalAmount || 0;
-      }
-
-      if (item.session === "Evening") {
-        summary.eveningMilk += item.liters || 0;
-        summary.eveningAmount += item.totalAmount || 0;
-      }
-    });
-
-    /* Payment Summary */
-    if (payment) {
-      summary.totalAdvance = payment.advanceAmount || 0;
-      summary.bonusAmount = payment.bonusAmount || 0;
-      summary.deductionAmount = payment.deductionAmount || 0;
-      summary.netPayable = payment.netPayableAmount || 0;
-      summary.paidAmount = payment.paidAmount || 0;
-      summary.netBalance = payment.balanceDue || 0;
-    }
-
-    res.json({ success: true, farmer: farmerData, ledgerEntries, summary });
-  } catch (err) {
-    console.log(err);
-    res.json({ success: false, message: "Unable to load ledger." });
   }
 });
 
@@ -2473,20 +2871,41 @@ const agent = await CollectionAgent.findById(req.session.agent).lean();
       eveningAmount: 0
     };
 
-    ledgerEntries.forEach(item => {
-      summary.totalLiters += item.liters || 0;
-      summary.grossAmount += item.totalAmount || 0;
 
-      if (item.session === "Morning") {
-        summary.morningMilk += item.liters || 0;
-        summary.morningAmount += item.totalAmount || 0;
-      }
+ledgerEntries.forEach(item => {
+    const liters = Number(item.liters) || 0;
+    const amount = Number(item.totalAmount) || 0;
 
-      if (item.session === "Evening") {
-        summary.eveningMilk += item.liters || 0;
-        summary.eveningAmount += item.totalAmount || 0;
-      }
-    });
+    const session = String(item.session || "")
+        .trim()
+        .toLowerCase();
+
+    // Overall totals
+    summary.totalLiters += liters;
+    summary.grossAmount += amount;
+
+    // Morning session
+    if (session === "morning") {
+        summary.morningMilk += liters;
+        summary.morningAmount += amount;
+    }
+
+    // Evening session
+    else if (session === "evening") {
+        summary.eveningMilk += liters;
+        summary.eveningAmount += amount;
+    }
+});
+
+// Debug: check calculated totals
+console.log("Farmers Ledger Session Totals:", {
+    totalRecords: ledgerEntries.length,
+    totalLiters: summary.totalLiters,
+    morningMilk: summary.morningMilk,
+    eveningMilk: summary.eveningMilk,
+    morningAmount: summary.morningAmount,
+    eveningAmount: summary.eveningAmount
+});
 
     if (payment) {
       summary.totalAdvance = payment.advanceAmount || 0;
@@ -2511,7 +2930,7 @@ const agent = await CollectionAgent.findById(req.session.agent).lean();
 app.get("/agent/totals", isAgentLoggedIn, async (req, res) => {
   try {
     const { PaymentTransaction } = req.models;
-    
+
     const transactions = await PaymentTransaction.find();
 
     let totalPaid = 0;
@@ -2547,7 +2966,7 @@ app.get("/agent/totals", isAgentLoggedIn, async (req, res) => {
 app.get("/agent/payments", isAgentLoggedIn, async (req, res) => {
   try {
     const { Farmer, MilkCollection, Payment } = req.models;
-    
+
     const collections = await MilkCollection.find()
       .populate("farmerId", "farmerId name");
 
@@ -2898,7 +3317,7 @@ app.get("/agent/payment-transactions/export", isAgentLoggedIn, async (req, res) 
 app.get("/agent/payment-transactions/view/:id", isAgentLoggedIn, async (req, res) => {
   try {
     const { PaymentTransaction } = req.models;
-    
+
     const transaction = await PaymentTransaction
       .findById(req.params.id)
       .populate("farmerId")
@@ -2916,7 +3335,7 @@ app.get("/agent/payment-transactions/view/:id", isAgentLoggedIn, async (req, res
 app.get("/agent/payment-transactions/delete/:id", isAgentLoggedIn, async (req, res) => {
   try {
     const { PaymentTransaction } = req.models;
-    
+
     const transaction = await PaymentTransaction.findById(req.params.id);
 
     if (!transaction) {
@@ -2925,7 +3344,7 @@ app.get("/agent/payment-transactions/delete/:id", isAgentLoggedIn, async (req, r
 
     const farmerId = transaction.farmerId;
     await PaymentTransaction.findByIdAndDelete(req.params.id);
-    
+
     // ✅ FIXED: Pass req.models for tenant-aware recalculation
     await recalculateFarmer(farmerId, req.models);
 
@@ -2955,7 +3374,7 @@ app.post("/agent/payment-transactions/update/:id", isAgentLoggedIn, async (req, 
 
     // ✅ FIXED: Pass req.models for tenant-aware recalculation
     await recalculateFarmer(transaction.farmerId, req.models);
-    
+
     res.redirect("/agent/payment-transactions");
   } catch (err) {
     console.error(err);
@@ -3056,7 +3475,7 @@ app.get("/farmerdashboardmenu", isFarmerLoggedIn, async (req, res) => {
 app.get("/farmer/collections", isFarmerLoggedIn, async (req, res) => {
   try {
     const { Farmer, MilkCollection } = req.models;
-    
+
     const farmer = await Farmer.findById(req.session.farmer);
     const collections = await MilkCollection.find({ farmerId: farmer._id })
       .sort({ createdAt: -1 })
@@ -3072,7 +3491,7 @@ app.get("/farmer/collections", isFarmerLoggedIn, async (req, res) => {
 app.get("/farmer/payments", isFarmerLoggedIn, async (req, res) => {
   try {
     const { Farmer, PaymentTransaction } = req.models;
-    
+
     const farmer = await Farmer.findById(req.session.farmer);
     const payments = await PaymentTransaction.find({ farmerId: farmer._id })
       .sort({ paymentDate: -1 })
@@ -3088,7 +3507,7 @@ app.get("/farmer/payments", isFarmerLoggedIn, async (req, res) => {
 app.get("/farmer/statement", isFarmerLoggedIn, async (req, res) => {
   try {
     const { Farmer, MilkCollection, PaymentTransaction } = req.models;
-    
+
     const farmer = await Farmer.findById(req.session.farmer);
     const collections = await MilkCollection.find({ farmerId: farmer._id })
       .sort({ createdAt: -1 })
