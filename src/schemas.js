@@ -27,6 +27,7 @@ const counterSchema = new mongoose.Schema(
 // 👤 COLLECTION AGENT SCHEMA
 // ⚠️ MASTER DATABASE ONLY
 // ============================================================
+
 const collectionAgentSchema = new mongoose.Schema(
 {
     // ============================================================
@@ -61,6 +62,46 @@ const collectionAgentSchema = new mongoose.Schema(
         required: true,
         unique: true,
         index: true,
+        trim: true
+    },
+
+    // ============================================================
+    // DAIRY OWNER DETAILS (NEW)
+    // ============================================================
+    ownerName: {
+        type: String,
+        required: true,
+        trim: true
+    },
+
+    ownerEmail: {
+        type: String,
+        required: true,
+        trim: true,
+        lowercase: true
+    },
+
+    ownerMobile: {
+        type: String,
+        required: true,
+        trim: true
+    },
+
+    district: {
+        type: String,
+        required: true,
+        trim: true
+    },
+
+    mandal: {
+        type: String,
+        required: true,
+        trim: true
+    },
+
+    plan: {
+        type: String,
+        required: true,
         trim: true
     },
 
@@ -124,12 +165,12 @@ const collectionAgentSchema = new mongoose.Schema(
         enum: ["Active", "Inactive", "Blocked"],
         default: "Active"
     },
-    subscriptionStatus: {
-    type: String,
-    enum: ["Trial", "Active", "Expired", "Suspended"],
-    default: "Trial"
-},
 
+    subscriptionStatus: {
+        type: String,
+        enum: ["Trial", "Active", "Expired", "Suspended"],
+        default: "Trial"
+    },
 
     role: {
         type: String,
@@ -170,9 +211,9 @@ collectionAgentSchema.pre("save", async function () {
         "agentId",
         { $inc: { seq: 1 } },
         {
-  returnDocument: "after",
-  upsert: true
-}
+            returnDocument: "after",
+            upsert: true
+        }
     );
 
     this.agentId = `AG-${String(counter.seq).padStart(4, "0")}`;

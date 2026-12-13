@@ -20,6 +20,15 @@ const tenantMiddleware = require("./middleware/tenantMiddleware");
 // ✅ ADD THIS LINE
 const schemas = require("./schemas");
 const { Server } = require("socket.io");
+// ==========================================================
+// KSHEERA MASTER MODELS
+// ==========================================================
+
+const {
+    CollectionAgent,
+    Counter,
+    getTenantConnection
+} = require("./mongodb");
 
 const app = express();
 const server = http.createServer(app);
@@ -158,6 +167,10 @@ app.get("/adminlogin", (req, res) => {
 app.get("/super-admin/login", (req, res) => {
     res.render("adminlogin");
 });
+app.get("/superadminlogin", (req, res) => {
+    res.redirect("/super-admin/login");
+});
+
 /* ========================================================
    AUTHENTICATION ROUTES (Tenant-aware)
    ======================================================== */
@@ -185,11 +198,6 @@ app.post("/collectionagentlogin", async (req, res) => {
 // KSHEERA MASTER MODELS
 // ==========================================================
 
-const {
-    CollectionAgent,
-    Counter,
-    getTenantConnection
-} = require("./mongodb");
         const agent = await CollectionAgent.findOne({
             $or: [
                 { username: loginId },
@@ -499,15 +507,85 @@ function isSuperAdminLoggedIn(req, res, next) {
    SUPER ADMIN DASHBOARD
    ======================================================== */
 
-app.get("/super-admin/dashboard", isSuperAdminLoggedIn, (req, res) => {
-    res.render("admindashboard", {
-        admin: {
-            id: req.session.superAdmin.id,
-            name: req.session.superAdmin.name,
-            email: req.session.superAdmin.email,
-            role: req.session.superAdmin.role
+
+app.get("/super-admin/dashboard", isSuperAdminLoggedIn, async (req, res) => {
+    try {
+
+        const view = req.query.view || "dashboard";
+
+        // Fetch all tenant records
+        const tenants = await CollectionAgent.find({})
+            .sort({ createdAt: -1 })
+            .lean();
+
+        const latestTenants = tenants.slice(0, 5);
+
+        // ==========================================
+        // VIEW 1: COLLECTION AGENTS OF SELECTED TENANT
+        // ==========================================
+        if (view === "agents") {
+
+            const tenantId = req.query.tenantId;
+
+            if (!tenantId) {
+                return res.redirect("/super-admin/dashboard?view=tenants");
+            }
+
+            const selectedTenant = tenants.find(
+                tenant => tenant.tenantId === tenantId
+            );
+
+            if (!selectedTenant) {
+                return res.status(404).send("Tenant not found");
+            }
+
+            const agents = await CollectionAgent.find({ tenantId })
+                .sort({ createdAt: -1 })
+                .lean();
+
+            return res.render("admindashboard", {
+                admin: req.session.superAdmin,
+                view: "agents",
+                tenants,
+                latestTenants,
+                selectedTenant,
+                agents
+            });
         }
-    });
+
+        // ==========================================
+        // VIEW 2: TENANT LIST
+        // ==========================================
+        if (view === "tenants") {
+
+            return res.render("admindashboard", {
+                admin: req.session.superAdmin,
+                view: "tenants",
+                tenants,
+                latestTenants
+            });
+        }
+
+        // ==========================================
+        // VIEW 3: DEFAULT SUPER ADMIN DASHBOARD
+        // ==========================================
+        res.render("admindashboard", {
+            admin: req.session.superAdmin,
+            view: "dashboard",
+            tenants,
+            latestTenants,
+            dashboard: {
+                totalTenants: tenants.length,
+                totalFarmers: 0,
+                todayMilk: 0,
+                todayRevenue: 0
+            }
+        });
+
+    } catch (error) {
+        console.error("Super Admin Dashboard Error:", error);
+        res.status(500).send("Unable to load Super Admin Dashboard");
+    }
 });
 // Super Admin / Collection Admin Login
 /* ========================================================
@@ -3639,9 +3717,8 @@ app.get("/admin/dashboard", async (req, res) => {
 // SUPER ADMIN → CREATE DAIRY TENANT + COLLECTION AGENT
 // Ksheera SaaS Production Route
 // ==========================================================
-
-app.post("/admin/tenant/create", async (req, res) => {
-  try {
+app.post("/admin/tenant/create", isSuperAdminLoggedIn, async (req, res) => {
+    try {
     const bcrypt = require("bcrypt");
 
     // ===========================================
@@ -3678,27 +3755,46 @@ app.post("/admin/tenant/create", async (req, res) => {
     } = req.body;
 
     // ======================================================
-    // 1. CHECK DUPLICATE DAIRY NAME
+    // 1. VALIDATE REQUIRED FIELDS
     // ======================================================
 
-    const tenantExists = await CollectionAgent.findOne({
-      tenantName: tenantName.trim(),
-    });
+    const requiredFields = {
+      tenantName,
+      ownerName,
+      ownerEmail,
+      ownerMobile,
+      district,
+      mandal,
+      village,
+      plan,
+      agentName,
+      username,
+      agentEmail,
+      agentMobile,
+      password,
+      centerName,
+    };
 
-    if (tenantExists) {
-      console.log("Duplicate Dairy Found:", tenantExists.tenantName);
-
-      return res.status(400).send(
-        `Dairy "${tenantName}" already exists. Please use a different Dairy Name.`
-      );
+    for (const [field, value] of Object.entries(requiredFields)) {
+      if (typeof value !== "string" || !value.trim()) {
+        return res.status(400).send(`${field} is required.`);
+      }
     }
 
     // ======================================================
-    // 2. CHECK DUPLICATE USERNAME
+    // 2. NORMALIZE UNIQUE AGENT FIELDS
+    // ======================================================
+
+    const normalizedUsername = username.trim().toLowerCase();
+    const normalizedEmail = agentEmail.trim().toLowerCase();
+    const normalizedMobile = agentMobile.trim();
+
+    // ======================================================
+    // 3. CHECK DUPLICATE COLLECTION AGENT USERNAME
     // ======================================================
 
     const usernameExists = await CollectionAgent.findOne({
-      username: username.trim().toLowerCase(),
+      username: normalizedUsername,
     });
 
     if (usernameExists) {
@@ -3708,11 +3804,11 @@ app.post("/admin/tenant/create", async (req, res) => {
     }
 
     // ======================================================
-    // 3. CHECK DUPLICATE COLLECTION AGENT EMAIL
+    // 4. CHECK DUPLICATE COLLECTION AGENT EMAIL
     // ======================================================
 
     const emailExists = await CollectionAgent.findOne({
-      email: agentEmail.trim().toLowerCase(),
+      email: normalizedEmail,
     });
 
     if (emailExists) {
@@ -3722,7 +3818,21 @@ app.post("/admin/tenant/create", async (req, res) => {
     }
 
     // ======================================================
-    // 4. GENERATE TENANT ID (TEN001, TEN002...)
+    // 5. CHECK DUPLICATE COLLECTION AGENT MOBILE
+    // ======================================================
+
+    const mobileExists = await CollectionAgent.findOne({
+      mobile: normalizedMobile,
+    });
+
+    if (mobileExists) {
+      return res.status(400).send(
+        "Collection Agent mobile number already exists."
+      );
+    }
+
+    // ======================================================
+    // 6. GENERATE TENANT ID (TEN001, TEN002...)
     // ======================================================
 
     const tenantCounter = await Counter.findByIdAndUpdate(
@@ -3737,27 +3847,58 @@ app.post("/admin/tenant/create", async (req, res) => {
     const tenantId = `TEN${String(tenantCounter.seq).padStart(3, "0")}`;
 
     // ======================================================
-    // 5. GENERATE TENANT DATABASE NAME
+    // 7. GENERATE TENANT DATABASE NAME
     // ======================================================
 
     const databaseName = `ksheera_${tenantId.toLowerCase()}`;
 
     // ======================================================
-    // 6. CREATE TENANT DATABASE CONNECTION
+    // 8. CREATE TENANT DATABASE CONNECTION
     // ======================================================
 
     const tenantConnection = await getTenantConnection(databaseName);
-    console.log("Tenant Connection:", tenantConnection);
-console.log("Tenant Connection DB:", tenantConnection.db);
+
+const db = tenantConnection.connection.db;
+
+if (!db) {
+    throw new Error("Tenant database connection is not initialized.");
+}
+    // ======================================================
+    // 9. INITIALIZE TENANT DATABASE COLLECTIONS
+    // ======================================================
+
+    const collections = [
+      "farmers",
+      "milkcollections",
+      "farmerledgers",
+      "payments",
+      "paymenttransactions",
+      "baserates",
+      "fatrates",
+      "counters",
+    ];
+
+    for (const collectionName of collections) {
+      const exists = await db
+        .listCollections({ name: collectionName })
+        .toArray();
+
+      if (exists.length === 0) {
+        await db.createCollection(collectionName);
+        console.log(`Created collection: ${collectionName}`);
+      } else {
+        console.log(`Collection already exists: ${collectionName}`);
+      }
+    }
 
     // ======================================================
-    // 7. HASH COLLECTION AGENT PASSWORD
+    // 10. HASH COLLECTION AGENT PASSWORD
     // ======================================================
 
     const hashedPassword = await bcrypt.hash(password, 10);
 
     // ======================================================
-    // 8. CREATE COLLECTION AGENT (MASTER DATABASE)
+    // 11. CREATE COLLECTION AGENT IN MASTER DATABASE
     // ======================================================
 
     const newAgent = new CollectionAgent({
@@ -3775,14 +3916,14 @@ console.log("Tenant Connection DB:", tenantConnection.db);
       mandal: mandal.trim(),
       village: village.trim(),
 
-      plan,
+      plan: plan.trim(),
 
       // ---------------- Collection Agent Details ----------------
       name: agentName.trim(),
-      username: username.trim().toLowerCase(),
+      username: normalizedUsername,
       password: hashedPassword,
-      mobile: agentMobile.trim(),
-      email: agentEmail.trim().toLowerCase(),
+      mobile: normalizedMobile,
+      email: normalizedEmail,
       centerName: centerName.trim(),
 
       // ---------------- SaaS Account Settings ----------------
@@ -3794,47 +3935,7 @@ console.log("Tenant Connection DB:", tenantConnection.db);
     await newAgent.save();
 
     // ======================================================
-    // 9. INITIALIZE TENANT DATABASE COLLECTIONS
-    // ======================================================
-
-    // ======================================================
-// 9. INITIALIZE TENANT DATABASE COLLECTIONS
-// ======================================================
-
-// Get native MongoDB database object from Mongoose connection
-const db = tenantConnection.db;
-
-if (!db) {
-  throw new Error("Tenant database connection is not initialized.");
-}
-
-const collections = [
-  "farmers",
-  "milkcollections",
-  "farmerledgers",
-  "payments",
-  "paymenttransactions",
-  "baserates",
-  "fatrates",
-  "counters"
-];
-
-for (const collectionName of collections) {
-
-  const exists = await db
-    .listCollections({ name: collectionName })
-    .toArray();
-
-  if (exists.length === 0) {
-    await db.createCollection(collectionName);
-    console.log(`✅ Created collection: ${collectionName}`);
-  } else {
-    console.log(`ℹ️ Collection already exists: ${collectionName}`);
-  }
-
-}
-    // ======================================================
-    // 10. LOG SUCCESS
+    // 12. LOG SUCCESS
     // ======================================================
 
     console.log("======================================");
@@ -3846,29 +3947,67 @@ for (const collectionName of collections) {
     console.log("Plan               :", plan);
     console.log("Subscription Status:", subscriptionStatus);
     console.log("Agent Name         :", agentName);
-    console.log("Username           :", username);
+    console.log("Username           :", normalizedUsername);
     console.log("======================================");
 
     // ======================================================
-    // 11. REDIRECT TO SUPER ADMIN DASHBOARD
+    // 13. REDIRECT TO SUPER ADMIN DASHBOARD
     // ======================================================
 
-    return res.redirect("/admin/dashboard");
-
+    return res.redirect("/super-admin/dashboard?view=tenants");
+  
   } catch (error) {
 
     console.error("Tenant Creation Error:", error);
 
-    return res.status(500).send("Unable to create Dairy Tenant.");
+    if (error.code === 11000) {
+      const duplicateField = Object.keys(error.keyPattern || {})[0];
+
+      const messages = {
+        username: "Collection Agent username already exists.",
+        email: "Collection Agent email already exists.",
+        mobile: "Collection Agent mobile number already exists.",
+        tenantId: "Generated Tenant ID already exists.",
+        databaseName: "Generated database name already exists.",
+        agentId: "Generated Agent ID already exists."
+      };
+
+      return res.status(400).send(
+        messages[duplicateField] ||
+        "A record with one of these unique details already exists."
+      );
+    }
+
+    return res.status(500).send(
+      "Unable to create Dairy Tenant: " + error.message
+    );
 
   }
+});
+// ==========================================================
+// VIEW TENANT DETAILS from database on dashboard
+// ==========================================================
+
+app.get("/admin/tenants", isSuperAdminLoggedIn, async (req, res) => {
+      try {
+        const tenants = await CollectionAgent.find({})
+            .sort({ createdAt: -1 });
+
+        res.render("admintenantlist", {
+            admin: req.session.superAdmin,
+            tenants
+        });
+
+    } catch (error) {
+        console.error("Dairy Tenant List Error:", error);
+        res.status(500).send("Unable to load Dairy Tenants");
+    }
 });
 // ==========================================================
 // VIEW TENANT DETAILS
 // ==========================================================
 
-app.get("/admin/tenant/:id", async (req, res) => {
-
+app.get("/admin/tenant/:id", isSuperAdminLoggedIn, async (req, res) => {
     try {
 
         const tenant = await Tenant.findById(req.params.id).lean();
@@ -3899,7 +4038,7 @@ app.get("/admin/tenant/:id", async (req, res) => {
 // EDIT TENANT PAGE
 // ==========================================================
 
-app.get("/admin/tenant/edit/:id", async (req, res) => {
+app.get("/admin/tenant/edit/:id", isSuperAdminLoggedIn, async (req, res) => {
 
     try {
 
@@ -3931,7 +4070,7 @@ app.get("/admin/tenant/edit/:id", async (req, res) => {
 // UPDATE TENANT + COLLECTION AGENT
 // ==========================================================
 
-app.post("/admin/tenant/update/:id", async (req, res) => {
+app.post("/admin/tenant/update/:id", isSuperAdminLoggedIn, async (req, res) => {
 
     try {
 
@@ -3986,7 +4125,7 @@ app.post("/admin/tenant/update/:id", async (req, res) => {
             }
         );
 
-        res.redirect("/admin/dashboard");
+        res.redirect("/super-admin/dashboard?view=tenants");
 
     } catch (error) {
 
@@ -4001,7 +4140,7 @@ app.post("/admin/tenant/update/:id", async (req, res) => {
 // CHANGE COLLECTION AGENT STATUS
 // ==========================================================
 
-app.get("/admin/collectionagent/status/:id", async (req, res) => {
+app.get("/admin/collectionagent/status/:id", isSuperAdminLoggedIn, async (req, res) => {
 
     try {
 
@@ -4025,7 +4164,7 @@ app.get("/admin/collectionagent/status/:id", async (req, res) => {
 
         await agent.save();
 
-        res.redirect("/admin/dashboard");
+        res.redirect("/super-admin/dashboard?view=tenants");
 
     } catch (error) {
 
@@ -4040,7 +4179,7 @@ app.get("/admin/collectionagent/status/:id", async (req, res) => {
 // RESET COLLECTION AGENT PASSWORD
 // ==========================================================
 
-app.post("/admin/collectionagent/reset/:id", async (req, res) => {
+app.post("/admin/collectionagent/reset/:id", isSuperAdminLoggedIn, async (req, res) => {
 
     try {
 
@@ -4063,7 +4202,7 @@ app.post("/admin/collectionagent/reset/:id", async (req, res) => {
 
         await agent.save();
 
-        res.redirect("/admin/dashboard");
+        res.redirect("/super-admin/dashboard?view=tenants");
 
     } catch (error) {
 
@@ -4603,11 +4742,12 @@ io.on("connection", (socket) => {
 
 const PORT = process.env.PORT || 3000;
 
-// Wait until MongoDB Atlas is connected
 mongoose.connection.once("open", () => {
   console.log("✅ MongoDB Master Connected");
 
-  server.listen(PORT, () => {
-    console.log(`Server running on port ${PORT}`);
-  });
+  if (!server.listening) {
+    server.listen(PORT, () => {
+      console.log(`Server running on port ${PORT}`);
+    });
+  }
 });

@@ -21,16 +21,14 @@
 
     <nav>
 
-        <a href="/admin/dashboard" class="nav-item active">
-            <i class="fas fa-gauge-high"></i>
-            Dashboard
-        </a>
-
-        <a href="/admin/tenants" class="nav-item">
-            <i class="fas fa-building"></i>
-            Dairy Tenants
-        </a>
-
+        <a href="/super-admin/dashboard" class="nav-item">
+    <i class="fas fa-gauge-high"></i>
+    Dashboard
+</a>
+       <a href="/super-admin/dashboard?view=tenants" class="nav-item">
+    <i class="fas fa-users"></i>
+    <span>Collection Agent (Tenant)</span>
+</a>
         <a href="/admin/subscriptions" class="nav-item">
             <i class="fas fa-crown"></i>
             Subscriptions
@@ -68,21 +66,34 @@
 
     <div class="topbar">
 
-        <div>
+    <div>
+        {{#if (eq view "dashboard")}}
             <h1>Welcome, {{admin.name}}</h1>
             <p>Ksheera Multi-Tenant Dairy Management</p>
-        </div>
+        {{/if}}
 
+        {{#if (eq view "tenants")}}
+            <h1>Collection Agent - Tenants</h1>
+            <p>Manage all registered dairy tenants</p>
+        {{/if}}
+
+        {{#if (eq view "agents")}}
+            <h1>{{selectedTenant.tenantName}}</h1>
+            <p>Collection Agents</p>
+        {{/if}}
+    </div>
+
+    {{#unless (eq view "agents")}}
         <button class="btn-primary" id="openModalBtn">
             <i class="fa fa-plus"></i>
             Add Dairy Tenant
         </button>
+    {{/unless}}
 
-    </div>
-
+</div>
     <!-- Dashboard Cards -->
 
-    <div class="stats-grid">
+    {{#if (eq view "dashboard")}}<div class="stats-grid">
 
         <div class="stat-card blue">
             <i class="fa-solid fa-building stat-icon"></i>
@@ -109,21 +120,20 @@
         </div>
 
     </div>
+    {{/if}}
 
     <!-- Dairy Tenants Table -->
 
-    <div class="section-header">
+    {{#if (eq view "tenants")}}<div class="section-header" id="tenants-section">
+    <h2>
+        <i class="fa-solid fa-building"></i>
+        Dairy Tenant Management
+    </h2>
 
-        <h2>
-            <i class="fa-solid fa-building"></i>
-            Dairy Tenant Management
-        </h2>
-
-        <div class="search-box">
-            <input type="text" id="searchInput" placeholder="Search dairy name...">
-        </div>
-
+    <div class="search-box">
+        <input type="text" id="searchInput" placeholder="Search dairy name...">
     </div>
+</div>
 
     <div class="table-wrapper">
 
@@ -155,8 +165,13 @@
 <tr>
 
     <!-- Dairy Details -->
-    <td><strong>{{tenantName}}</strong></td>
-
+    <td>
+    <strong>
+        <a href="/super-admin/dashboard?view=agents&tenantId={{tenantId}}">
+            {{tenantName}}
+        </a>
+    </strong>
+</td>
     <td>{{tenantId}}</td>
 
     <!-- Collection Agent Details -->
@@ -190,10 +205,10 @@
     <!-- Actions -->
     <td class="tenant-actions">
 
-        <a href="/admin/tenant/{{_id}}" class="action" title="View Tenant">
-            <i class="fa fa-eye"></i>
-        </a>
-
+        <a href="/super-admin/dashboard?view=agents&tenantId={{tenantId}}"
+   class="action" title="View Collection Agents">
+    <i class="fa fa-eye"></i>
+</a>
         <a href="/admin/tenant/edit/{{_id}}" class="action" title="Edit Tenant">
             <i class="fa fa-pen"></i>
         </a>
@@ -221,20 +236,23 @@
     </table>
 
 </div>
+{{/if}}
     <!-- Latest Activity -->
 
-    <div class="activity-section">
+    {{#if (eq view "dashboard")}}
 
-        <h2>Recent Dairy Registrations</h2>
+<div class="activity-section">
 
-        <div class="activity-list">
+    <h2>Recent Dairy Registrations</h2>
 
-            {{#each latestTenants}}
+    <div class="activity-list">
 
-            <div class="activity-card">
+        {{#each latestTenants}}
 
-    <div>
-        <h4>{{tenantName}}</h4>
+        <div class="activity-card">
+
+            <div>
+                    <h4>{{tenantName}}</h4>
         <p>{{centerName}} • {{village}}</p>
        <small>{{formatDate createdAt}}</small>
     </div>
@@ -247,8 +265,59 @@
 
         </div>
 
-    </div>
 
+    </div>
+    {{/if}}
+
+{{#if (eq view "agents")}}
+
+<div class="section-header">
+    <h2>
+        <i class="fa-solid fa-users"></i>
+        Collection Agents
+    </h2>
+
+    <a href="/super-admin/dashboard?view=tenants" class="btn-primary">
+        <i class="fa fa-arrow-left"></i>
+        Back to Tenants
+    </a>
+</div>
+
+<div class="table-wrapper">
+    <table>
+        <thead>
+            <tr>
+                <th>Agent ID</th>
+                <th>Agent Name</th>
+                <th>Username</th>
+                <th>Email</th>
+                <th>Mobile</th>
+                <th>Collection Center</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            {{#each agents}}
+            <tr>
+                <td>{{agentId}}</td>
+                <td>{{name}}</td>
+                <td>{{username}}</td>
+                <td>{{email}}</td>
+                <td>{{mobile}}</td>
+                <td>{{centerName}}</td>
+                <td>{{status}}</td>
+            </tr>
+            {{else}}
+            <tr>
+                <td colspan="7">No collection agents found.</td>
+            </tr>
+            {{/each}}
+        </tbody>
+    </table>
+</div>
+
+{{/if}}
 </main>
 
 <!-- ================= Modal ================= -->
