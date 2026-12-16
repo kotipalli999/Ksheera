@@ -34,15 +34,24 @@ async function recalculateFarmer(farmerId, models = null, session = null) {
         let grossAmount = 0;
         const uniqueDays = new Set();
 
-        collections.forEach(item => {
-            totalLiters += Number(item.liters || 0);
-            grossAmount += Number(item.totalAmount || 0);
+        
+collections.forEach(item => {
+    totalLiters += Number(item.liters || 0);
+    grossAmount += Number(item.totalAmount || 0);
 
-            const day = new Date(item.createdAt)
-                .toISOString()
-                .split("T")[0];
-            uniqueDays.add(day);
-        });
+    // Use actual milk collection date instead of record creation date
+    const collectionDay = item.collectionDate || item.createdAt;
+
+    if (collectionDay) {
+        const day = new Date(collectionDay);
+
+        if (!Number.isNaN(day.getTime())) {
+            uniqueDays.add(
+                day.toISOString().split("T")[0]
+            );
+        }
+    }
+});
 
         /* =========================
            PAYMENT TRANSACTIONS

@@ -1239,8 +1239,16 @@ app.post("/milkcollection/create", isAgentLoggedIn, async (req, res) => {
     snf,
     rate,
     fatPrice,
-    snfPrice
+    snfPrice,
+    collectionDate
 } = req.body;
+const selectedCollectionDate = collectionDate
+    ? new Date(`${collectionDate}T00:00:00.000Z`)
+    : new Date();
+
+if (Number.isNaN(selectedCollectionDate.getTime())) {
+    return res.status(400).send("Invalid Collection Date.");
+}
         // Farmer Validation
         const farmer = await Farmer.findById(farmerId);
 
@@ -1302,7 +1310,7 @@ app.post("/milkcollection/create", isAgentLoggedIn, async (req, res) => {
 
     totalAmount: Number(totalAmount),
 
-    collectionDate: new Date()
+    collectionDate: selectedCollectionDate
 
 });
 
@@ -1340,6 +1348,7 @@ if (!ledgerExists) {
     });
 
 }
+await recalculateFarmer(newCollection.farmerId, req.models);
 console.log("Milk Entry Added:", farmer.name);
 
 res.redirect("/milkcollection");
@@ -1597,13 +1606,54 @@ app.post("/milkcollection/update/:id", isAgentLoggedIn, async (req, res) => {
 // COLLECTION AGENT → DELETE MILK COLLECTION
 // ==========================================================
 
-app.get("/milkcollection/delete/:id", isAgentLoggedIn, async (req, res) => {
 
+
+app.post("/milkcollection/delete/:id", isAgentLoggedIn, async (req, res) => {
     try {
 
-        const { MilkCollection } = req.models;
+        const { MilkCollection, FarmerLedger } = req.models;
+
+        const collection = await MilkCollection.findById(req.params.id);
+
+        if (!collection) {
+            return res.status(404).send("Milk Collection Not Found");
+        }
+
+        const farmerId = collection.farmerId;
 
         await MilkCollection.findByIdAndDelete(req.params.id);
+
+        // Delete the corresponding FarmerLedger entry
+        await FarmerLedger.findOneAndDelete({
+            farmerId,
+            referenceId: collection._id,
+            transactionType: "Milk Collection"
+        });
+
+        // Recalculate remaining ledger balances
+        const ledgerEntries = await FarmerLedger.find({
+            farmerId
+        }).sort({
+            transactionDate: 1,
+            createdAt: 1
+        });
+
+        let runningBalance = 0;
+
+        for (const entry of ledgerEntries) {
+
+            runningBalance +=
+                Number(entry.credit || 0) -
+                Number(entry.debit || 0);
+
+            await FarmerLedger.updateOne(
+                { _id: entry._id },
+                { $set: { balance: runningBalance } }
+            );
+
+        }
+
+        await recalculateFarmer(farmerId, req.models);
 
         res.redirect("/milkcollection");
 
@@ -1969,16 +2019,21 @@ app.get("/api/farmer-ledger", isAgentLoggedIn, async (req, res) => {
             summary.deductionAmount =
                 Number(payment.deductionAmount) || 0;
 
-            summary.netPayable =
-                Number(payment.netPayableAmount) || 0;
-
             summary.paidAmount =
-                Number(payment.paidAmount) || 0;
-
-            summary.netBalance =
-                Number(payment.balanceDue) || 0;
-
+    Number(payment.paidAmount) || 0;
         }
+        // ======================================
+// CALCULATE NET PAYABLE AND NET BALANCE
+// ======================================
+
+summary.netPayable =
+    summary.grossAmount +
+    summary.bonusAmount -
+    summary.totalAdvance -
+    summary.deductionAmount;
+
+summary.netBalance =
+    summary.netPayable - summary.paidAmount;
 
         // ======================================
         // API RESPONSE
@@ -2018,8 +2073,6 @@ app.get("/api/farmer-ledger", isAgentLoggedIn, async (req, res) => {
 
 
 /* Dashboard Stats API */
-
-
 app.get("/api/dashboard-stats", isAgentLoggedIn, async (req, res) => {
     try {
         const { MilkCollection } = req.models;
@@ -2286,21 +2339,34 @@ app.get("/agent/delete-farmer/:id", isAgentLoggedIn, async (req, res) => {
 });
 
 /* Fat Rate Method */
+
 app.get("/agent/fat-rate", isAgentLoggedIn, async (req, res) => {
   try {
     const { FatRate } = req.models;
-    const { milkType, fat } = req.query;
+    const { milkType, fat, collectionDate } = req.query;
 
     console.log("Incoming Query:", req.query);
 
     const fatValue = parseFloat(fat);
     console.log("Parsed FAT:", fatValue);
 
+    // Use selected collection date; fallback to today for older requests
+    const selectedDate = collectionDate
+  ? new Date(`${collectionDate}T23:59:59.999Z`)
+  : new Date();
+
+    if (Number.isNaN(selectedDate.getTime())) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid collection date."
+      });
+    }
+
     const fatRate = await FatRate.findOne({
       milkType,
       fromFat: { $lte: fatValue },
       toFat: { $gte: fatValue },
-      effectiveFrom: { $lte: new Date() }
+      effectiveFrom: { $lte: selectedDate }
     }).sort({ effectiveFrom: -1 });
 
     console.log("Matched Slab:", fatRate);
@@ -2311,7 +2377,6 @@ app.get("/agent/fat-rate", isAgentLoggedIn, async (req, res) => {
     res.json({ success: false, rate: 0 });
   }
 });
-
 /* ========================================================
    🥛 MILK COLLECTION MANAGEMENT ROUTES
    ======================================================== */
@@ -2525,53 +2590,6 @@ app.post("/agent/update-collection/:id", isAgentLoggedIn, async (req, res) => {
   } catch (error) {
     console.log(error);
     res.status(500).send("Error updating milk collection record");
-  }
-});
-/* 5. 🗑 Delete Collection */
-app.get("/agent/delete-collection/:id", isAgentLoggedIn, async (req, res) => {
-  try {
-    const { MilkCollection } = req.models;
-
-    const collection = await MilkCollection.findById(req.params.id);
-
-    if (!collection) {
-      return res.status(404).send("Collection record not found");
-    }
-
-    const farmerId = collection.farmerId;
-    await MilkCollection.findByIdAndDelete(req.params.id);
-
-    // ✅ FIXED: Pass req.models for tenant-aware recalculation
-    await recalculateFarmer(farmerId, req.models);
-
-    res.redirect("/agent/collections");
-  } catch (error) {
-    console.log(error);
-    res.status(500).send("Error deleting milk record");
-  }
-});
-
-/* Delete Collection - POST version */
-app.post("/agent/delete-collection/:id", isAgentLoggedIn, async (req, res) => {
-  try {
-    const { MilkCollection } = req.models;
-
-    const collection = await MilkCollection.findById(req.params.id);
-
-    if (!collection) {
-      return res.status(404).send("Collection record not found");
-    }
-
-    const farmerId = collection.farmerId;
-    await MilkCollection.findByIdAndDelete(req.params.id);
-
-    // ✅ FIXED: Pass req.models for tenant-aware recalculation
-    await recalculateFarmer(farmerId, req.models);
-
-    res.redirect("/agent/collections");
-  } catch (error) {
-    console.log(error);
-    res.status(500).send("Error deleting milk record");
   }
 });
 /* ========================================================
@@ -2832,11 +2850,13 @@ app.put('/agent/fat-rate/:id', isAgentLoggedIn, async (req, res) => {
         });
     }
 });
+
 app.get('/milkcollection/fat-rate', isAgentLoggedIn, async (req, res) => {
     try {
         const { FatRate } = req.models;
 
-        const { milkType, fat } = req.query;
+        // Read collectionDate along with milkType and fat
+        const { milkType, fat, collectionDate } = req.query;
 
         const fatValue = parseFloat(fat);
 
@@ -2848,11 +2868,24 @@ app.get('/milkcollection/fat-rate', isAgentLoggedIn, async (req, res) => {
             });
         }
 
+        // Use selected collection date; fallback to today
+        const selectedDate = collectionDate
+            ? new Date(`${collectionDate}T23:59:59.999Z`)
+            : new Date();
+
+        if (Number.isNaN(selectedDate.getTime())) {
+            return res.status(400).json({
+                success: false,
+                rate: 0,
+                message: "Invalid collection date."
+            });
+        }
+
         const fatRate = await FatRate.findOne({
             milkType,
             fromFat: { $lte: fatValue },
             toFat: { $gte: fatValue },
-            effectiveFrom: { $lte: new Date() }
+            effectiveFrom: { $lte: selectedDate }
         }).sort({
             effectiveFrom: -1
         });
@@ -2860,6 +2893,7 @@ app.get('/milkcollection/fat-rate', isAgentLoggedIn, async (req, res) => {
         console.log("FAT RATE LOOKUP:", {
             milkType,
             fatValue,
+            selectedDate,
             matched: fatRate
         });
 
@@ -2880,7 +2914,6 @@ app.get('/milkcollection/fat-rate', isAgentLoggedIn, async (req, res) => {
         });
     }
 });
-
 /* ========================================================
    FARMER LEDGER ROUTES
    ======================================================== */
@@ -4534,16 +4567,19 @@ app.post("/collection/get-fat-rate", async (req, res) => {
         } = req.body;
 
         const slab = await FatRate.findOne({
-            milkType,
-            fromFat: {
-                $lte: Number(fat)
-            },
-            toFat: {
-                $gte: Number(fat)
-            }
-        }).sort({
-            effectiveFrom: -1
-        });
+    milkType,
+    fromFat: {
+        $lte: Number(fat)
+    },
+    toFat: {
+        $gte: Number(fat)
+    },
+    effectiveFrom: {
+        $lte: new Date()
+    }
+}).sort({
+    effectiveFrom: -1
+});
 
         if (!slab) {
             return res.json({

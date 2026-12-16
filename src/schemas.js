@@ -963,11 +963,16 @@ const fatRateSchema = new mongoose.Schema(
     },
 
     toFat: {
-        type: Number,
-        required: true,
-        min: 0
-    },
-
+    type: Number,
+    required: true,
+    min: 0,
+    validate: {
+        validator: function (value) {
+            return value >= this.fromFat;
+        },
+        message: "toFat must be greater than or equal to fromFat"
+    }
+},
     // Rate Per Liter for this FAT Slab
     rate: {
         type: Number,
