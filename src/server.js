@@ -1561,8 +1561,7 @@ app.get("/api/farmers/:id", isAgentLoggedIn, async (req, res) => {
 app.post("/milkcollection/update/:id", isAgentLoggedIn, async (req, res) => {
     try {
         // Get models from the logged-in tenant's database
-        const { Farmer, MilkCollection } = req.models;
-
+        const { Farmer, MilkCollection, FarmerLedger } = req.models;
         const {
             farmerId,
             session,
@@ -1670,7 +1669,51 @@ app.post("/milkcollection/update/:id", isAgentLoggedIn, async (req, res) => {
 
         // Save within the current tenant database
         await collection.save();
+        // Update the existing FarmerLedger entry
+const ledgerEntry = await FarmerLedger.findOne({
+    referenceId: String(collection._id),
+    transactionType: "Milk Collection"
+});
 
+if (ledgerEntry) {
+    ledgerEntry.farmerId = farmer._id;
+    ledgerEntry.credit = totalAmount;
+    ledgerEntry.debit = 0;
+    ledgerEntry.description = `${session} Milk Collection`;
+    ledgerEntry.transactionDate = collection.collectionDate;
+
+    await ledgerEntry.save();
+} else {
+    // Create ledger entry if it does not exist
+    await FarmerLedger.create({
+        farmerId: farmer._id,
+        transactionType: "Milk Collection",
+        referenceId: String(collection._id),
+        description: `${session} Milk Collection`,
+        credit: totalAmount,
+        debit: 0,
+        balance: 0,
+        transactionDate: collection.collectionDate
+    });
+}
+// Recalculate FarmerLedger running balances
+async function recalculateLedgerBalance(farmerId) {
+    const ledgerEntries = await FarmerLedger.find({ farmerId })
+        .sort({ transactionDate: 1, createdAt: 1 });
+
+    let runningBalance = 0;
+
+    for (const entry of ledgerEntries) {
+        runningBalance +=
+            Number(entry.credit || 0) -
+            Number(entry.debit || 0);
+
+        await FarmerLedger.updateOne(
+            { _id: entry._id },
+            { $set: { balance: runningBalance } }
+        );
+    }
+}
         // Recalculate balances for old and new farmers
         const farmerIdsToRecalculate = [
             ...new Set([
@@ -1680,8 +1723,9 @@ app.post("/milkcollection/update/:id", isAgentLoggedIn, async (req, res) => {
         ];
 
         for (const id of farmerIdsToRecalculate) {
-            await recalculateFarmer(id, req.models);
-        }
+    await recalculateFarmer(id, req.models);
+    await recalculateLedgerBalance(id);
+}
 
         console.log("Milk Collection Updated:", collection._id);
 
@@ -1700,8 +1744,14 @@ app.post("/milkcollection/update/:id", isAgentLoggedIn, async (req, res) => {
 
 app.post("/milkcollection/delete/:id", isAgentLoggedIn, async (req, res) => {
     try {
-
         const { MilkCollection, FarmerLedger } = req.models;
+
+        // Validate Collection ID
+        const ObjectId = MilkCollection.db.base.Types.ObjectId;
+
+        if (!ObjectId.isValid(req.params.id)) {
+            return res.status(400).send("Invalid Milk Collection ID");
+        }
 
         const collection = await MilkCollection.findById(req.params.id);
 
@@ -1711,9 +1761,10 @@ app.post("/milkcollection/delete/:id", isAgentLoggedIn, async (req, res) => {
 
         const farmerId = collection.farmerId;
 
+        // Delete Milk Collection
         await MilkCollection.findByIdAndDelete(req.params.id);
 
-        // Delete the corresponding FarmerLedger entry
+        // Delete corresponding FarmerLedger entry
         await FarmerLedger.findOneAndDelete({
             farmerId,
             referenceId: collection._id,
@@ -1731,7 +1782,6 @@ app.post("/milkcollection/delete/:id", isAgentLoggedIn, async (req, res) => {
         let runningBalance = 0;
 
         for (const entry of ledgerEntries) {
-
             runningBalance +=
                 Number(entry.credit || 0) -
                 Number(entry.debit || 0);
@@ -1740,21 +1790,19 @@ app.post("/milkcollection/delete/:id", isAgentLoggedIn, async (req, res) => {
                 { _id: entry._id },
                 { $set: { balance: runningBalance } }
             );
-
         }
 
+        // Recalculate farmer totals
         await recalculateFarmer(farmerId, req.models);
 
-        res.redirect("/milkcollection");
+        console.log("Milk Collection Deleted:", collection._id);
+
+        return res.redirect("/milkcollection");
 
     } catch (error) {
-
-        console.log("Delete Milk Collection Error:", error);
-
-        res.status(500).send("Delete Milk Collection Error");
-
+        console.error("Delete Milk Collection Error:", error);
+        return res.status(500).send("Delete Milk Collection Error");
     }
-
 });
 // ==========================================================
 // COLLECTION AGENT → SEARCH MILK COLLECTION

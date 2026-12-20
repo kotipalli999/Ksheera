@@ -24,9 +24,18 @@ const milkCollectionSchema = new mongoose.Schema({
     liters: { type: Number, required: true },
     fat: { type: Number, required: true },
     snf: { type: Number, default: 0 },
-    calcMethod: { type: String, default: 'dynamicTS' },
-    rate: { type: Number, default: 0 },
-    fatPrice: { type: Number, default: 0 },
+    calcMethod: {
+    type: String,
+    enum: ['dynamicTS', 'twoAxis', 'fatBased', 'manualRate'],
+    default: 'fatBased'
+},
+rate: { type: Number, default: 0 },
+manualRate: {
+    type: Number,
+    default: 0,
+    min: 0
+},
+fatPrice: { type: Number, default: 0 },
     snfPrice: { type: Number, default: 0 },
     totalAmount: { type: Number, required: true },
     collectionDate: { type: Date, default: Date.now },
