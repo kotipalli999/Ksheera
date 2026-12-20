@@ -79,12 +79,17 @@ function isAgentLoggedIn(req, res, next) {
 }
 
 function isFarmerLoggedIn(req, res, next) {
-  if (!req.session.farmer) {
-    return res.redirect("/farmerlogin");
-  }
-  next();
-}
+    if (
+        !req.session.farmer ||
+        !req.session.tenantId ||
+        !req.session.databaseName ||
+        req.session.role !== "FARMER"
+    ) {
+        return res.redirect("/farmerlogin");
+    }
 
+    next();
+}
 // ==========================================
 // 🌟 HANDLEBARS HELPERS
 // ==========================================
@@ -425,29 +430,65 @@ app.post("/collectionagentresetpassword/:id", async (req, res) => {
 
 /* Farmer Login */
 app.post("/farmerlogin", async (req, res) => {
-  try {
-    const { username, password } = req.body;
-    const { Farmer } = req.models;
+    try {
+        const { tenantId, username, password } = req.body;
 
-    const farmer = await Farmer.findOne({ username: username.trim() });
+        if (!tenantId || !username || !password) {
+            return res.status(400).send("All fields are required.");
+        }
+        // Find tenant using Tenant ID
+        const agent = await CollectionAgent.findOne({
+            tenantId: tenantId.trim().toUpperCase()
+        });
 
-    if (!farmer) {
-      return res.send("Invalid Username");
+        if (!agent) {
+            return res.send("Invalid Tenant ID.");
+        }
+
+        // Check tenant status
+        if (agent.status !== "Active") {
+            return res.send("Tenant account is inactive.");
+        }
+
+        // Connect to the tenant database
+        const tenantModels = await getTenantConnection(
+            agent.databaseName
+        );
+
+        const { Farmer } = tenantModels;
+
+        // Find farmer only in this tenant
+        const farmer = await Farmer.findOne({
+            username: username.trim()
+        });
+
+        if (!farmer) {
+            return res.send("Invalid Username or Password.");
+        }
+
+        // Verify password
+        const isMatch = await bcrypt.compare(
+            password,
+            farmer.password
+        );
+
+        if (!isMatch) {
+            return res.send("Invalid Username or Password.");
+        }
+
+        // Set farmer session
+        req.session.farmer = farmer._id;
+        req.session.tenantId = agent.tenantId;
+        req.session.databaseName = agent.databaseName;
+        req.session.role = "FARMER";
+
+        res.redirect("/farmerdashboardmenu");
+
+    } catch (error) {
+        console.log("Farmer Login Error:", error);
+        res.status(500).send("Server Error");
     }
-
-    const isMatch = await bcrypt.compare(password, farmer.password);
-    if (!isMatch) {
-      return res.send("Invalid Password");
-    }
-
-    req.session.farmer = farmer._id;
-    res.redirect("/farmerdashboardmenu");
-  } catch (error) {
-    console.log(error);
-    res.status(500).send("Server Error");
-  }
 });
-
 /* Farmer Forgot Password */
 app.post("/farmerforgotpassword", async (req, res) => {
   try {
@@ -1240,6 +1281,7 @@ app.post("/milkcollection/create", isAgentLoggedIn, async (req, res) => {
     rate,
     fatPrice,
     snfPrice,
+    manualRate,
     collectionDate
 } = req.body;
 const selectedCollectionDate = collectionDate
@@ -1257,9 +1299,27 @@ if (Number.isNaN(selectedCollectionDate.getTime())) {
         }
 
         // Amount Calculation
-        const totalAmount =
-            Number(liters) * Number(rate);
+        const numericLiters = Number(liters);
 
+const numericManualRate = Number(manualRate);
+
+const totalAmount =
+    calcMethod === "manualRate"
+        ? numericLiters * numericManualRate
+        : numericLiters * Number(rate);
+        if (
+    !Number.isFinite(numericLiters) ||
+    numericLiters <= 0
+) {
+    return res.status(400).send("Invalid milk quantity.");
+}
+
+if (
+    calcMethod === "manualRate" &&
+    (!Number.isFinite(numericManualRate) || numericManualRate <= 0)
+) {
+    return res.status(400).send("Please enter a valid manual rate.");
+}
         // Save Milk Entry
         const newCollection = new MilkCollection({
 
@@ -1302,16 +1362,21 @@ if (Number.isNaN(selectedCollectionDate.getTime())) {
     // ============================================
     // Rate Details
     // ============================================
-    rate: Number(rate),
+    rate: calcMethod === "manualRate"
+    ? Number(manualRate)
+    : Number(rate),
 
-    fatPrice: Number(fatPrice || 0),
+fatPrice: Number(fatPrice || 0),
 
-    snfPrice: Number(snfPrice || 0),
+snfPrice: Number(snfPrice || 0),
 
-    totalAmount: Number(totalAmount),
+manualRate: calcMethod === "manualRate"
+    ? Number(manualRate)
+    : 0,
 
-    collectionDate: selectedCollectionDate
+totalAmount: Number(totalAmount),
 
+collectionDate: selectedCollectionDate
 });
 
 await newCollection.save();
@@ -1492,6 +1557,7 @@ app.get("/api/farmers/:id", isAgentLoggedIn, async (req, res) => {
 // TENANT-SAFE ROUTE (DB PER TENANT)
 // ==========================================================
 
+
 app.post("/milkcollection/update/:id", isAgentLoggedIn, async (req, res) => {
     try {
         // Get models from the logged-in tenant's database
@@ -1500,10 +1566,12 @@ app.post("/milkcollection/update/:id", isAgentLoggedIn, async (req, res) => {
         const {
             farmerId,
             session,
+            calcMethod,
             liters,
             fat,
             snf,
-            rate
+            rate,
+            manualRate
         } = req.body;
 
         // Validate MongoDB IDs
@@ -1516,13 +1584,27 @@ app.post("/milkcollection/update/:id", isAgentLoggedIn, async (req, res) => {
             return res.status(400).send("Invalid Collection or Farmer ID.");
         }
 
+        // Find collection only in the current tenant database
+        const collection = await MilkCollection.findById(req.params.id);
+
+        if (!collection) {
+            return res.status(404).send("Milk Collection Not Found.");
+        }
+
+        const selectedCalcMethod =
+            calcMethod || collection.calcMethod || "fatBased";
+
         // Validate required fields
         if (
             !session ||
             liters === "" || liters == null ||
             fat === "" || fat == null ||
             snf === "" || snf == null ||
-            rate === "" || rate == null
+            (
+                selectedCalcMethod === "manualRate"
+                    ? manualRate === "" || manualRate == null
+                    : rate === "" || rate == null
+            )
         ) {
             return res.status(400).send("All fields are required.");
         }
@@ -1530,7 +1612,11 @@ app.post("/milkcollection/update/:id", isAgentLoggedIn, async (req, res) => {
         const numericLiters = Number(liters);
         const numericFat = Number(fat);
         const numericSnf = Number(snf);
-        const numericRate = Number(rate);
+
+        const numericRate =
+            selectedCalcMethod === "manualRate"
+                ? Number(manualRate)
+                : Number(rate);
 
         if (
             !Number.isFinite(numericLiters) ||
@@ -1540,16 +1626,13 @@ app.post("/milkcollection/update/:id", isAgentLoggedIn, async (req, res) => {
             numericLiters <= 0 ||
             numericFat < 0 ||
             numericSnf < 0 ||
-            numericRate < 0
+            numericRate < 0 ||
+            (
+                selectedCalcMethod === "manualRate" &&
+                numericRate <= 0
+            )
         ) {
             return res.status(400).send("Invalid milk collection values.");
-        }
-
-        // Find collection only in the current tenant database
-        const collection = await MilkCollection.findById(req.params.id);
-
-        if (!collection) {
-            return res.status(404).send("Milk Collection Not Found.");
         }
 
         // Find farmer only in the current tenant database
@@ -1575,7 +1658,14 @@ app.post("/milkcollection/update/:id", isAgentLoggedIn, async (req, res) => {
         collection.liters = numericLiters;
         collection.fat = numericFat;
         collection.snf = numericSnf;
+
+        collection.calcMethod = selectedCalcMethod;
         collection.rate = numericRate;
+        collection.manualRate =
+            selectedCalcMethod === "manualRate"
+                ? numericRate
+                : 0;
+
         collection.totalAmount = totalAmount;
 
         // Save within the current tenant database
@@ -2285,28 +2375,55 @@ app.get("/agent/edit-farmer/:id", isAgentLoggedIn, async (req, res) => {
 });
 
 /* 🔄 Update Farmer */
+
 app.post("/agent/update-farmer/:id", isAgentLoggedIn, async (req, res) => {
   try {
     const { Farmer } = req.models;
-    const { farmerId, name, username, password, mobile, village, preferredMilkType } = req.body;
 
-    let updateData = {
-      farmerId,
+    const {
       name,
       username,
+      password,
       mobile,
       village,
       preferredMilkType
-    };
+    } = req.body;
 
-    if (password && password.trim() !== "") {
-      updateData.password = await bcrypt.hash(password, 10);
+    // Find existing farmer
+    const farmer = await Farmer.findById(req.params.id);
+
+    if (!farmer) {
+      return res.status(404).send("Farmer not found");
     }
 
-    await Farmer.findByIdAndUpdate(req.params.id, updateData);
+    // Check duplicate username, excluding the current farmer
+    const existingFarmer = await Farmer.findOne({
+      username: username.trim(),
+      _id: { $ne: farmer._id }
+    });
+
+    if (existingFarmer) {
+      return res.send("Username already exists");
+    }
+
+    // Update farmer details
+    farmer.name = name.trim();
+    farmer.username = username.trim();
+    farmer.mobile = mobile.trim();
+    farmer.village = village.trim();
+    farmer.preferredMilkType = preferredMilkType;
+
+    // Update password only when a new password is entered
+    if (password && password.trim() !== "") {
+      farmer.password = await bcrypt.hash(password, 10);
+    }
+
+    await farmer.save();
+
     res.redirect("/agent/farmers");
+
   } catch (error) {
-    console.log(error);
+    console.log("Update Farmer Error:", error);
     res.status(500).send("Update Error");
   }
 });
@@ -3336,12 +3453,25 @@ app.get("/agent/payment-transactions", isAgentLoggedIn, async (req, res) => {
     );
   });
 }
-    const totalPaid = transactions.reduce((sum, t) => sum + t.transactionAmount, 0);
-    const cashPayments = transactions.filter(t => t.paymentMethod === "Cash").reduce((sum, t) => sum + t.transactionAmount, 0);
-    const upiPayments = transactions.filter(t => t.paymentMethod === "UPI").reduce((sum, t) => sum + t.transactionAmount, 0);
-    const bankPayments = transactions.filter(t => t.paymentMethod === "Bank Transfer").reduce((sum, t) => sum + t.transactionAmount, 0);
-    const chequePayments = transactions.filter(t => t.paymentMethod === "Cheque").reduce((sum, t) => sum + t.transactionAmount, 0);
+    const totalPaid = transactions.reduce(
+  (sum, t) => sum + Number(t.transactionAmount || 0), 0
+);
 
+const cashPayments = transactions
+  .filter(t => t.paymentMethod === "Cash")
+  .reduce((sum, t) => sum + Number(t.transactionAmount || 0), 0);
+
+const upiPayments = transactions
+  .filter(t => t.paymentMethod === "UPI")
+  .reduce((sum, t) => sum + Number(t.transactionAmount || 0), 0);
+
+const bankPayments = transactions
+  .filter(t => t.paymentMethod === "Bank Transfer")
+  .reduce((sum, t) => sum + Number(t.transactionAmount || 0), 0);
+
+const chequePayments = transactions
+  .filter(t => t.paymentMethod === "Cheque")
+  .reduce((sum, t) => sum + Number(t.transactionAmount || 0), 0);
     res.render("paymenttransactions", {
       transactions,
       totalTransactions: transactions.length,
@@ -3466,6 +3596,7 @@ app.get("/agent/payment-transactions/delete/:id", isAgentLoggedIn, async (req, r
   }
 });
 
+
 app.post("/agent/payment-transactions/update/:id", isAgentLoggedIn, async (req, res) => {
   try {
     const { PaymentTransaction } = req.models;
@@ -3477,22 +3608,34 @@ app.post("/agent/payment-transactions/update/:id", isAgentLoggedIn, async (req, 
       return res.status(404).send("Transaction not found");
     }
 
-    await PaymentTransaction.findByIdAndUpdate(req.params.id, {
-      transactionAmount,
-      paymentMethod,
-      remarks
-    });
+    const updatedAmount = Number(transactionAmount);
 
-    // ✅ FIXED: Pass req.models for tenant-aware recalculation
+    if (!Number.isFinite(updatedAmount) || updatedAmount < 0) {
+      return res.status(400).send("Invalid transaction amount");
+    }
+
+    await PaymentTransaction.findByIdAndUpdate(
+      req.params.id,
+      {
+        transactionAmount: updatedAmount,
+        paymentMethod,
+        remarks
+      },
+      {
+        new: true,
+        runValidators: true
+      }
+    );
+
     await recalculateFarmer(transaction.farmerId, req.models);
 
     res.redirect("/agent/payment-transactions");
+
   } catch (err) {
-    console.error(err);
+    console.error("Payment Transaction Update Error:", err);
     res.status(500).send("Update failed");
   }
 });
-
 /* ========================================================
    FARMER PROTECTED ROUTES
    ======================================================== */
@@ -4069,6 +4212,10 @@ app.get("/admin/tenant/:id", isSuperAdminLoggedIn, async (req, res) => {
 });
 // ==========================================================
 // EDIT TENANT PAGE
+// ==========================================================
+
+// ==========================================================
+// EDIT TENANT + COLLECTION AGENT
 // ==========================================================
 
 app.get("/admin/tenant/edit/:id", isSuperAdminLoggedIn, async (req, res) => {
@@ -4749,7 +4896,8 @@ app.get("/admin/collectionagent/status/:id", async (req, res) => {
     }
 
 });
-// ==========================================================
+/*tenant edit and delete routes*/
+ // ==========================================================
 // COLLECTION AGENT LOGOUT
 // ==========================================================
 

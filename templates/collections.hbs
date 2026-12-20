@@ -205,6 +205,10 @@
                                 <option value="fatBased" {{#if (eq collection.calcMethod "fatBased")}}selected{{/if}}>
                                     🥛 Fat Based Method
                                 </option>
+                                <option value="manualRate" {{#if (eq collection.calcMethod "manualRate")}}selected{{/if}}>
+            ✍️ Manual Rate Method
+        </option>
+
                             </select>
                         </div>
 
@@ -317,6 +321,21 @@
                                 class="input-control"
                             >
                         </div>
+                        <!-- NEW: Manual Rate Method -->
+    <div class="form-group hidden" id="manualRateGroup">
+        <label for="manualRate">Manual Rate Per Liter (₹)</label>
+        <input
+            type="number"
+            step="0.01"
+            min="0.01"
+            name="manualRate"
+            id="manualRate"
+            value="{{collection.manualRate}}"
+            placeholder="Enter rate per liter"
+            class="input-control"
+        >
+    </div>
+</div>
 
                         <div class="form-group">
                             <label for="totalAmount">Total Amount (₹)</label>
@@ -446,7 +465,11 @@
         totalAmount: document.getElementById("totalAmount"),
         baseRateGroup: document.getElementById("baseRateGroup"),
         fatRateGroup: document.getElementById("fatRateGroup"),
-        snfRateGroup: document.getElementById("snfRateGroup")
+        snfRateGroup: document.getElementById("snfRateGroup"),
+        // Manual Rate Method
+    manualRate: document.getElementById("manualRate"),
+    manualRateGroup: document.getElementById("manualRateGroup")
+
     };
 
     let currentEditingSlabId = null;
@@ -486,25 +509,30 @@
     }
 
     function updateCalcMethodUI() {
-        if (!el.calcMethod) return;
+    if (!el.calcMethod) return;
 
-        const method = el.calcMethod.value;
+    const method = el.calcMethod.value;
 
-        if (method === "dynamicTS") {
-            setVisible(el.baseRateGroup, true);
-            setVisible(el.fatRateGroup, false);
-            setVisible(el.snfRateGroup, false);
-        } else if (method === "twoAxis") {
-            setVisible(el.baseRateGroup, false);
-            setVisible(el.fatRateGroup, true);
-            setVisible(el.snfRateGroup, true);
-        } else if (method === "fatBased") {
-            setVisible(el.baseRateGroup, true);
-            setVisible(el.fatRateGroup, false);
-            setVisible(el.snfRateGroup, false);
-        }
+    // Hide all rate fields first
+    setVisible(el.baseRateGroup, false);
+    setVisible(el.fatRateGroup, false);
+    setVisible(el.snfRateGroup, false);
+    setVisible(el.manualRateGroup, false);
+
+    if (method === "dynamicTS") {
+        setVisible(el.baseRateGroup, true);
+
+    } else if (method === "twoAxis") {
+        setVisible(el.fatRateGroup, true);
+        setVisible(el.snfRateGroup, true);
+
+    } else if (method === "fatBased") {
+        setVisible(el.baseRateGroup, true);
+
+    } else if (method === "manualRate") {
+        setVisible(el.manualRateGroup, true);
     }
-
+}
     function setManualMode(enabled) {
         const fields = [el.liters, el.fat, el.snf];
 
@@ -541,10 +569,13 @@
             const snfKgs = (weightKgs * snf) / 100;
             totalAmount = (fatKgs * fatRate) + (snfKgs * snfRate);
         } else if (method === "fatBased") {
-            const rate = toNumber(el.rate?.value);
-            totalAmount = liters * rate;
-        }
+    const rate = toNumber(el.rate?.value);
+    totalAmount = liters * rate;
 
+} else if (method === "manualRate") {
+    const manualRate = toNumber(el.manualRate?.value);
+    totalAmount = liters * manualRate;
+}
         el.totalAmount.value = totalAmount > 0 ? totalAmount.toFixed(2) : "0.00";
     }
 
@@ -565,11 +596,15 @@
         const method = el.calcMethod.value;
 
         resetRateFields();
-        clearAmount();
+clearAmount();
 
-        try {
-            const data = await safeJsonFetch(`/agent/base-rate/${encodeURIComponent(milkType)}`);
+if (method === "manualRate") {
+    calculateTotalAmount();
+    return;
+}
 
+try {
+    const data = await safeJsonFetch(`/agent/base-rate/${encodeURIComponent(milkType)}`);
             if (method === "dynamicTS") {
                 if (el.rate) el.rate.value = data.tsRate || 0;
             } else if (method === "twoAxis") {
@@ -902,8 +937,7 @@ el.fatSlabBody.innerHTML = "";
 
     
 function bindCalculationEvents() {
-    [el.liters, el.fat, el.snf, el.fatPrice, el.snfPrice, el.rate].forEach((node) => {
-        if (!node) return;
+    [el.liters, el.fat, el.snf, el.fatPrice, el.snfPrice, el.rate, el.manualRate].forEach((node) => {    if (!node) return;
         node.addEventListener("input", calculateTotalAmount);
     });
 

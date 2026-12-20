@@ -269,18 +269,44 @@
     </div>
     {{/if}}
 
+
 {{#if (eq view "agents")}}
 
 <div class="section-header">
-    <h2>
-        <i class="fa-solid fa-users"></i>
-        Collection Agents
-    </h2>
+    <div>
+        <h2>
+            <i class="fa-solid fa-users"></i>
+            Collection Agents
+        </h2>
+        <p>Manage Dairy Details and Collection Agents</p>
+    </div>
 
-    <a href="/super-admin/dashboard?view=tenants" class="btn-primary">
-        <i class="fa fa-arrow-left"></i>
-        Back to Tenants
-    </a>
+    <div class="tenant-actions">
+
+        <!-- Edit Dairy -->
+        <a href="/admin/tenant/edit/{{selectedTenant._id}}" class="action">
+            <i class="fa fa-pen"></i>
+            Edit Dairy
+        </a>
+
+        <!-- Delete Dairy -->
+        <form action="/admin/tenant/delete/{{selectedTenant._id}}"
+              method="POST"
+              onsubmit="return confirm('Are you sure you want to permanently delete this dairy and its data?');">
+
+            <button type="submit" class="action delete">
+                <i class="fa fa-trash"></i>
+                Delete Dairy
+            </button>
+        </form>
+
+        <!-- Back to Tenants -->
+        <a href="/super-admin/dashboard?view=tenants" class="btn-primary">
+            <i class="fa fa-arrow-left"></i>
+            Back to Tenants
+        </a>
+
+    </div>
 </div>
 
 <div class="table-wrapper">

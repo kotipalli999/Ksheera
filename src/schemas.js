@@ -437,11 +437,10 @@ const milkCollectionSchema = new mongoose.Schema(
     // CALCULATION METHOD
     // ============================================================
     calcMethod: {
-        type: String,
-        enum: ["dynamicTS", "twoAxis", "fatBased"],
-        default: "dynamicTS"
-    },
-
+    type: String,
+    enum: ["dynamicTS", "twoAxis", "fatBased", "manualRate"],
+    default: "fatBased"
+},
     // ============================================================
     // RATE DETAILS
     // ============================================================
@@ -462,7 +461,11 @@ const milkCollectionSchema = new mongoose.Schema(
         default: 0,
         min: 0
     },
-
+manualRate: {
+    type: Number,
+    default: 0,
+    min: 0
+},
     totalAmount: {
         type: Number,
         required: true,
