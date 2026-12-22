@@ -356,3 +356,135 @@ input[type="date"], th {
         gap: 20px;
     }
 }
+/*humburger css start*/
+
+/* =========================================
+   RESPONSIVE HAMBURGER MENU
+========================================= */
+
+.hamburger-btn {
+    display: none;
+    position: fixed;
+    top: 15px;
+    left: 15px;
+    width: 44px;
+    height: 44px;
+    background: #15803D;
+    color: #ffffff;
+    border: none;
+    border-radius: 8px;
+    font-size: 21px;
+    cursor: pointer;
+    z-index: 2001;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.15);
+}
+
+.sidebar-overlay {
+    display: none;
+}
+
+/* =========================================
+   MOBILE RESPONSIVE
+========================================= */
+
+@media screen and (max-width: 768px) {
+
+    /* Hamburger */
+    .hamburger-btn {
+        display: flex;
+    }
+
+    /* Sidebar hidden by default */
+    .sidebar {
+        position: fixed !important;
+        top: 0;
+        left: 0;
+        width: 270px !important;
+        height: 100vh !important;
+        min-height: 100vh;
+        overflow-y: auto;
+        z-index: 2000;
+        transform: translateX(-100%);
+        transition: transform 0.3s ease;
+    }
+
+    /* Sidebar open */
+    .sidebar.active {
+        transform: translateX(0);
+    }
+
+    /* Background overlay */
+    .sidebar-overlay.active {
+        display: block;
+        position: fixed;
+        inset: 0;
+        background: rgba(0,0,0,0.5);
+        z-index: 1999;
+    }
+
+    /* Main content */
+    .main-content {
+        margin-left: 0 !important;
+        width: 100% !important;
+        padding: 75px 15px 20px !important;
+        box-sizing: border-box;
+    }
+
+    /* Header */
+    .dashboard-header {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 15px;
+    }
+
+    .profile-card-horizontal {
+        width: 100%;
+        box-sizing: border-box;
+        flex-wrap: wrap;
+    }
+
+    .agent-info-grid {
+        min-width: 0;
+        width: 100%;
+    }
+
+    .info-row-bottom {
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    /* Statistics */
+    .stats-grid {
+        grid-template-columns: 1fr;
+    }
+
+    /* Morning / Evening */
+    .session-container {
+        grid-template-columns: 1fr;
+    }
+
+    .session-card {
+        width: 100%;
+        box-sizing: border-box;
+    }
+}
+
+/* Small mobile */
+@media screen and (max-width: 480px) {
+
+    .main-content {
+        padding-left: 12px !important;
+        padding-right: 12px !important;
+    }
+
+    .header-title h1 {
+        font-size: 21px;
+    }
+
+    .profile-card-horizontal {
+        padding: 12px;
+    }
+}
+/*humburger css end*/

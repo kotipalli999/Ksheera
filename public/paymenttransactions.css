@@ -297,3 +297,138 @@ body {
         font-size: 1.2rem;
     }
 }
+
+/* =========================================
+   RESPONSIVE HAMBURGER NAVIGATION
+========================================= */
+
+.hamburger-btn {
+    display: none;
+    border: none;
+    background: #198754;
+    color: #fff;
+    font-size: 22px;
+    width: 44px;
+    height: 42px;
+    border-radius: 7px;
+    cursor: pointer;
+    align-items: center;
+    justify-content: center;
+    z-index: 1002;
+}
+
+/* Mobile navigation */
+@media screen and (max-width: 768px) {
+
+    .top-navbar {
+        position: relative;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px 15px;
+        z-index: 1000;
+    }
+
+    .hamburger-btn {
+        display: flex;
+        flex-shrink: 0;
+    }
+
+    .nav-menu {
+        display: flex;
+        flex-direction: column;
+        position: absolute;
+        top: 100%;
+        left: 0;
+        width: 100%;
+        max-height: 0;
+        overflow: hidden;
+        opacity: 0;
+        visibility: hidden;
+        background: #fff;
+        box-shadow: 0 8px 18px rgba(0,0,0,0.15);
+        transition: max-height 0.35s ease,
+                    opacity 0.25s ease,
+                    visibility 0.25s ease;
+        z-index: 1001;
+    }
+
+    .nav-menu.active {
+        max-height: 80vh;
+        overflow-y: auto;
+        opacity: 1;
+        visibility: visible;
+        padding: 10px 0;
+    }
+
+    .nav-menu a {
+        display: block;
+        width: 100%;
+        padding: 13px 20px;
+        box-sizing: border-box;
+        border-bottom: 1px solid #eee;
+    }
+
+    .nav-menu a:hover,
+    .nav-menu a.active {
+        background: #e8f5ed;
+        color: #198754;
+    }
+
+    .main-content {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 15px;
+        margin-left: 0;
+    }
+
+    .summary-cards {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+    }
+
+    .filter-container {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .filter-container input,
+    .filter-container select,
+    .filter-container button {
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .table-responsive {
+        width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .payment-table {
+        min-width: 1100px;
+    }
+}
+
+@media screen and (max-width: 480px) {
+
+    .summary-cards {
+        grid-template-columns: 1fr;
+    }
+
+    .nav-logo h2 {
+        font-size: 17px;
+    }
+
+    .agent-badge {
+        font-size: 11px;
+    }
+
+    .page-header h2 {
+        font-size: 19px;
+    }
+}

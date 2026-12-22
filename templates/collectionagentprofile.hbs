@@ -11,9 +11,21 @@ href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
 </head>
 <body>
 
+<!-- Mobile Hamburger Button -->
+<button type="button"
+        class="hamburger-btn"
+        id="hamburgerBtn"
+        aria-label="Toggle navigation"
+        aria-expanded="false">
+    <i class="fa-solid fa-bars"></i>
+</button>
+
+<!-- Sidebar Overlay -->
+<div class="sidebar-overlay" id="sidebarOverlay"></div>
+
     <!-- 1. సైడ్‌బార్ ప్యానెల్ -->
-    <div class="sidebar">
-        <div class="logo">
+    <div class="sidebar" id="sidebar">
+            <div class="logo">
             <h2>🥛 Ksheera Accounting</h2>
             <p>Collection Agent</p>
         </div>
@@ -199,6 +211,82 @@ async function loadTodayStats() {
 }
 
 document.addEventListener("DOMContentLoaded", loadTodayStats);
+/*humburger menu toggle start*/
+
+/* =========================================
+   HAMBURGER MENU
+========================================= */
+
+document.addEventListener("DOMContentLoaded", function () {
+
+    const hamburgerBtn = document.getElementById("hamburgerBtn");
+    const sidebar = document.getElementById("sidebar");
+    const overlay = document.getElementById("sidebarOverlay");
+
+    if (!hamburgerBtn || !sidebar || !overlay) return;
+
+    const icon = hamburgerBtn.querySelector("i");
+
+    function openMenu() {
+
+        sidebar.classList.add("active");
+        overlay.classList.add("active");
+
+        hamburgerBtn.setAttribute("aria-expanded", "true");
+
+        icon.classList.replace("fa-bars", "fa-xmark");
+    }
+
+    function closeMenu() {
+
+        sidebar.classList.remove("active");
+        overlay.classList.remove("active");
+
+        hamburgerBtn.setAttribute("aria-expanded", "false");
+
+        icon.classList.replace("fa-xmark", "fa-bars");
+    }
+
+    hamburgerBtn.addEventListener("click", function () {
+
+        if (sidebar.classList.contains("active")) {
+            closeMenu();
+        } else {
+            openMenu();
+        }
+
+    });
+
+    // Close when clicking outside
+    overlay.addEventListener("click", closeMenu);
+
+    // Close after clicking menu item
+    sidebar.querySelectorAll(".menu a").forEach(link => {
+
+        link.addEventListener("click", closeMenu);
+
+    });
+
+    // Close using Escape key
+    document.addEventListener("keydown", function (event) {
+
+        if (event.key === "Escape") {
+            closeMenu();
+        }
+
+    });
+
+    // Reset when switching to desktop
+    window.addEventListener("resize", function () {
+
+        if (window.innerWidth > 768) {
+            closeMenu();
+        }
+
+    });
+
+});
+/*humburger end*/
 </script>
 </body>
 </html>

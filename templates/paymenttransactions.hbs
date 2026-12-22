@@ -16,6 +16,14 @@
             <h2>🥛 Ksheera Accounting</h2>
             <span class="agent-badge">Collection Agent</span>
         </div>
+            <button type="button"
+            class="hamburger-btn"
+            id="hamburgerBtn"
+            aria-label="Toggle navigation"
+            aria-expanded="false">
+        <i class="fa-solid fa-bars"></i>
+    </button>
+
         <div class="nav-menu">
             <a href="/collectionagentdashboardmenu">📊 Dashboard</a>
             <a href="/agent/profile">👤 Profile</a>
@@ -408,6 +416,67 @@ document.addEventListener("DOMContentLoaded", function () {
     });
 
 });
+
+/* =========================================
+   HAMBURGER MENU FUNCTIONALITY
+========================================= */
+
+document.addEventListener("DOMContentLoaded", function () {
+
+    const hamburgerBtn = document.getElementById("hamburgerBtn");
+    const navMenu = document.querySelector(".nav-menu");
+
+    if (!hamburgerBtn || !navMenu) return;
+
+    const menuIcon = hamburgerBtn.querySelector("i");
+
+    function openMenu() {
+        navMenu.classList.add("active");
+        hamburgerBtn.setAttribute("aria-expanded", "true");
+
+        menuIcon.classList.remove("fa-bars");
+        menuIcon.classList.add("fa-xmark");
+    }
+
+    function closeMenu() {
+        navMenu.classList.remove("active");
+        hamburgerBtn.setAttribute("aria-expanded", "false");
+
+        menuIcon.classList.remove("fa-xmark");
+        menuIcon.classList.add("fa-bars");
+    }
+
+    hamburgerBtn.addEventListener("click", function () {
+
+        if (navMenu.classList.contains("active")) {
+            closeMenu();
+        } else {
+            openMenu();
+        }
+
+    });
+
+    // Close after clicking any navigation link
+    navMenu.querySelectorAll("a").forEach(link => {
+        link.addEventListener("click", closeMenu);
+    });
+
+    // Close with Escape key
+    document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") {
+            closeMenu();
+        }
+    });
+
+    // Close when switching to desktop
+    window.addEventListener("resize", function () {
+        if (window.innerWidth > 768) {
+            closeMenu();
+        }
+    });
+
+});
+
 </script>
 </body>
 
