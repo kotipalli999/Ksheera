@@ -565,31 +565,458 @@ form button[type="submit"] {
         flex: 1 1 100%;
     }
 }
-/*toggle option in mobile*/
-.mobile-menu-btn{
-    display:none;
-    background:#14532d;
-    color:#fff;
-    padding:12px 15px;
-    text-align:center;
-    cursor:pointer;
-    font-size:18px;
-    font-weight:600;
+/* ==================================
+   KSHEERA MOBILE HEADER
+================================== */
+
+@media screen and (max-width: 768px) {
+
+    .sidebar {
+        position: fixed !important;
+        top: 10px !important;
+        left: 10px !important;
+        right: 10px !important;
+        width: auto !important;
+        height: auto !important;
+        min-height: 0 !important;
+        padding: 0 !important;
+        background: #123f30 !important;
+        border-radius: 15px !important;
+        z-index: 2000 !important;
+        overflow: visible !important;
+        box-sizing: border-box !important;
+    }
+
+    .sidebar .logo {
+        display: flex !important;
+        flex-direction: row !important;
+        justify-content: space-between !important;
+        align-items: center !important;
+        width: 100% !important;
+        min-height: 90px !important;
+        padding: 14px 15px !important;
+        margin: 0 !important;
+        box-sizing: border-box !important;
+        text-align: left !important;
+        gap: 12px !important;
+    }
+
+    .logo-text {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: flex-start !important;
+        flex: 1 !important;
+        min-width: 0 !important;
+    }
+
+    .logo-text h2 {
+        color: #ffffff !important;
+        font-size: 21px !important;
+        font-weight: 700 !important;
+        margin: 0 !important;
+        text-align: left !important;
+    }
+
+    .logo-text p {
+        color: #d1fae5 !important;
+        font-size: 14px !important;
+        margin: 7px 0 0 !important;
+        text-align: left !important;
+    }
+
+    .mobile-menu-btn {
+        display: flex !important;
+        position: static !important;
+        flex: 0 0 56px !important;
+        width: 56px !important;
+        height: 56px !important;
+        align-items: center !important;
+        justify-content: center !important;
+        background: transparent !important;
+        color: #ffffff !important;
+        border: 1px solid rgba(255,255,255,0.35) !important;
+        border-radius: 14px !important;
+        font-size: 22px !important;
+        cursor: pointer;
+        margin: 0 !important;
+    }
+
+    /* Navigation menu - LEFT aligned */
+
+.sidebar .menu {
+    display: none;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    width: 100% !important;
+    padding: 10px 14px 16px !important;
+    gap: 5px !important;
+    text-align: left !important;
 }
 
-@media (max-width:900px){
+.sidebar .menu.active {
+    display: flex !important;
+}
 
-    .mobile-menu-btn{
-        display:block;
+.sidebar .menu a {
+    display: flex !important;
+    justify-content: flex-start !important;
+    align-items: center !important;
+    text-align: left !important;
+    width: 100% !important;
+    flex: 0 0 auto !important;
+    min-height: 46px;
+    padding: 12px 14px !important;
+    color: #ffffff !important;
+    border-radius: 9px;
+    text-decoration: none;
+}
+
+.sidebar .menu a:hover,
+.sidebar .menu a.active {
+    background: rgba(255,255,255,0.15) !important;
+}
+    .main-content {
+    margin-left: 0 !important;
+    width: 100% !important;
+    padding: 115px 12px 25px !important;
+    box-sizing: border-box !important;
+    position: relative !important;
+}
+}
+
+@media screen and (max-width: 420px) {
+    .sidebar .logo {
+        min-height: 90px !important;
     }
 
-    .menu{
-        display:none;
-        flex-direction:column;
-        width:100%;
+    .logo-text h2 {
+        font-size: 18px !important;
     }
 
-    .menu.show{
-        display:flex;
+    .logo-text p {
+        font-size: 13px !important;
+    }
+
+    .mobile-menu-btn {
+        width: 52px !important;
+        height: 52px !important;
+        flex-basis: 52px !important;
+    }
+}
+
+
+/* ==========================================
+   KSHEERA - MODERN MILK ENTRY DESIGN
+========================================== */
+
+.main-content > .card:first-of-type {
+    background: #ffffff;
+    border: 1px solid #e2ebe5;
+    border-radius: 20px;
+    padding: 26px;
+    box-shadow: 0 8px 30px rgba(15, 61, 46, 0.07);
+}
+
+/* Header: title left, buttons right */
+.main-content > .card:first-of-type .section-header {
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 16px;
+    margin-bottom: 24px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid #e8eee9;
+}
+
+.main-content > .card:first-of-type .section-header h2 {
+    color: #123f30;
+    font-size: 23px;
+    font-weight: 750;
+    line-height: 1.3;
+    margin: 0;
+}
+
+/* Keep both action buttons in one row */
+.main-content > .card:first-of-type .section-actions {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: nowrap;
+    gap: 10px;
+    width: auto;
+    flex: 0 0 auto;
+}
+
+.main-content > .card:first-of-type .section-actions .filter-btn {
+    width: auto;
+    min-width: 130px;
+    min-height: 44px;
+    padding: 11px 16px;
+    border-radius: 11px;
+    font-size: 14px;
+    font-weight: 650;
+    white-space: nowrap;
+}
+
+/* Update Rates button */
+#updateRatesBtn {
+    background: #eef5f0;
+    color: #17613f;
+    border: 1px solid #cfe3d5;
+    box-shadow: none;
+}
+
+/* Add Entry button */
+#toggleFormBtn {
+    background: linear-gradient(135deg, #16834e, #0f603c);
+    color: #ffffff;
+    border: 1px solid #0f603c;
+    box-shadow: 0 4px 12px rgba(15, 96, 60, 0.18);
+}
+
+/* Form panel */
+#milkFormCard {
+    margin-top: 8px;
+}
+
+#milkFormCard.visible {
+    display: block !important;
+}
+
+#milkFormCard.hidden {
+    display: none !important;
+}
+
+/* Form layout */
+#milkCollectionForm {
+    background: #f8fbf9;
+    border: 1px solid #e2ebe5;
+    border-radius: 16px;
+    padding: 22px;
+}
+
+#milkCollectionForm .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+    margin-bottom: 18px;
+}
+
+#milkCollectionForm .form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+#milkCollectionForm .form-group label {
+    color: #334b3e;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+#milkCollectionForm .input-control {
+    width: 100%;
+    min-height: 47px;
+    padding: 12px 14px;
+    background: #ffffff;
+    border: 1px solid #d6e2d9;
+    border-radius: 10px;
+    color: #172b20;
+    font-size: 15px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+#milkCollectionForm .input-control:focus {
+    border-color: #16834e;
+    box-shadow: 0 0 0 3px rgba(22, 131, 78, 0.12);
+}
+
+/* Checkbox / manual entry */
+#milkCollectionForm .checkbox-label {
+    min-height: 47px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    border: 1px solid #d6e7da;
+    border-radius: 10px;
+    background: #f0f8f2;
+    color: #24543a;
+}
+
+/* Total amount */
+#milkCollectionForm .total-amount-input {
+    background: #eaf7ee !important;
+    border: 1px solid #a8d8b8 !important;
+    color: #116536 !important;
+    font-size: 18px !important;
+    font-weight: 800 !important;
+}
+
+/* Submit button */
+#milkCollectionForm button[type="submit"] {
+    width: 100%;
+    min-height: 49px;
+    margin-top: 12px;
+    border: none;
+    border-radius: 11px;
+    background: linear-gradient(135deg, #16834e, #0f603c);
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: 750;
+    cursor: pointer;
+}
+
+/* ==========================================
+   TABLET
+========================================== */
+@media (max-width: 900px) {
+    .main-content > .card:first-of-type .section-header {
+        align-items: center;
+    }
+
+    .main-content > .card:first-of-type .section-actions {
+        width: auto;
+    }
+
+    .main-content > .card:first-of-type .section-actions > * {
+        flex: 0 0 auto;
+    }
+}
+
+/* ==========================================
+   MOBILE
+========================================== */
+@media (max-width: 600px) {
+    .main-content > .card:first-of-type {
+        padding: 16px;
+        border-radius: 16px;
+    }
+
+    .main-content > .card:first-of-type .section-header {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 14px;
+        margin-bottom: 18px;
+        padding-bottom: 16px;
+    }
+
+    .main-content > .card:first-of-type .section-header h2 {
+        font-size: 20px;
+    }
+
+    .main-content > .card:first-of-type .section-actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 9px;
+        width: 100%;
+    }
+
+    .main-content > .card:first-of-type .section-actions .filter-btn {
+        width: 100%;
+        min-width: 0;
+        min-height: 46px;
+        padding: 10px 8px;
+        font-size: 13px;
+    }
+
+    #milkCollectionForm {
+        padding: 15px;
+        border-radius: 13px;
+    }
+
+    #milkCollectionForm .grid-2 {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 15px;
+        margin-bottom: 15px;
+    }
+
+    #milkCollectionForm .input-control {
+        min-height: 48px;
+        font-size: 16px;
+    }
+
+    #milkCollectionForm button[type="submit"] {
+        min-height: 50px;
+    }
+}
+
+/* Very small phones */
+@media (max-width: 360px) {
+    .main-content > .card:first-of-type .section-actions {
+        grid-template-columns: 1fr;
+    }
+}
+@media screen and (max-width: 768px) {
+    .sidebar {
+        position: fixed !important;
+        top: 10px !important;
+        left: 10px !important;
+        right: 10px !important;
+        z-index: 2000 !important;
+    }
+
+    .sidebar .logo {
+        position: relative !important;
+        z-index: 2 !important;
+    }
+
+    .sidebar .menu {
+        position: relative !important;
+        width: 100% !important;
+        background: #123f30 !important;
+        border-radius: 0 0 15px 15px !important;
+    }
+
+    .sidebar .menu.active {
+        display: flex !important;
+    }
+
+    .main-content > .card:first-of-type {
+        margin-top: 0 !important;
+    }
+}
+/* MOBILE: Milk Entry layout below the hamburger header */
+@media screen and (max-width: 768px) {
+
+    .main-content {
+        padding-top: 125px !important;
+    }
+
+    .main-content > .card:first-of-type .section-header {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 14px !important;
+    }
+
+    .main-content > .card:first-of-type .section-header h2 {
+        display: block !important;
+        visibility: visible !important;
+        order: 1 !important;
+        margin: 0 !important;
+        color: #123f30 !important;
+        font-size: 20px !important;
+    }
+
+    .main-content > .card:first-of-type .section-actions {
+        display: flex !important;
+        flex-direction: column !important;
+        order: 2 !important;
+        width: 100% !important;
+        gap: 10px !important;
+    }
+
+    .main-content > .card:first-of-type .section-actions button {
+        display: block !important;
+        width: 100% !important;
+        min-height: 46px !important;
+        margin: 0 !important;
     }
 }

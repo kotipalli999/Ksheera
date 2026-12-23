@@ -430,27 +430,15 @@ table .filter-btn:hover {
         gap: 5px;
     }
 }
-/* =====================================
-   MOBILE HAMBURGER MENU
-===================================== */
 
+/* ==========================================
+   KSHEERA - PROFESSIONAL MOBILE NAVIGATION
+   Logo LEFT | Hamburger RIGHT
+========================================== */
+
+/* Desktop hamburger hidden */
 .hamburger-btn {
     display: none;
-    position: fixed;
-    top: 15px;
-    left: 15px;
-    z-index: 2001;
-    width: 44px;
-    height: 44px;
-    background: #15803D;
-    color: #fff;
-    border: none;
-    border-radius: 8px;
-    font-size: 21px;
-    cursor: pointer;
-    align-items: center;
-    justify-content: center;
-    box-shadow: 0 3px 10px rgba(0,0,0,0.15);
 }
 
 .sidebar-overlay {
@@ -459,39 +447,199 @@ table .filter-btn:hover {
 
 @media screen and (max-width: 768px) {
 
-    .hamburger-btn {
-        display: flex;
-    }
-
+    /* MAIN NAVIGATION HEADER */
     .sidebar {
         position: fixed !important;
-        top: 0;
-        left: 0;
-        width: 270px !important;
-        height: 100vh !important;
-        min-height: 100vh;
-        overflow-y: auto;
-        z-index: 2000;
-        transform: translateX(-100%);
-        transition: transform 0.3s ease;
+        top: 10px !important;
+        left: 10px !important;
+        right: 10px !important;
+        bottom: auto !important;
+
+        width: auto !important;
+        max-width: none !important;
+        height: auto !important;
+        min-height: 0 !important;
+
+        margin: 0 !important;
+        padding: 0 !important;
+
+        background: #123d2c !important;
+        border-radius: 14px !important;
+
+        z-index: 2000 !important;
+        overflow: visible !important;
+
+        transform: none !important;
+
+        box-shadow: 0 4px 15px rgba(0,0,0,0.15);
     }
 
-    .sidebar.active {
-        transform: translateX(0);
+    /* LOGO ROW */
+    .sidebar .logo {
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+
+        width: 100% !important;
+        min-height: 90px;
+
+        padding: 12px 16px !important;
+        margin: 0 !important;
+
+        gap: 12px !important;
+        box-sizing: border-box !important;
+
+        text-align: left !important;
+    }
+
+    /* LOGO TEXT - LEFT SIDE */
+    .sidebar .logo-text {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: flex-start !important;
+        justify-content: center !important;
+
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
+
+        text-align: left !important;
+    }
+
+    .sidebar .logo-text h2 {
+        margin: 0 !important;
+        padding: 0 !important;
+
+        font-size: 20px !important;
+        color: #ffffff !important;
+
+        text-align: left !important;
+    }
+
+    .sidebar .logo-text p {
+        margin: 5px 0 0 !important;
+        padding: 0 !important;
+
+        font-size: 14px !important;
+        color: #d1fae5 !important;
+
+        text-align: left !important;
+    }
+
+    /* HAMBURGER - RIGHT SIDE */
+    .sidebar .logo .hamburger-btn {
+        display: flex !important;
+
+        position: static !important;
+        top: auto !important;
+        right: auto !important;
+        bottom: auto !important;
+        left: auto !important;
+
+        flex: 0 0 56px !important;
+        width: 56px !important;
+        height: 56px !important;
+
+        margin: 0 !important;
+
+        align-items: center !important;
+        justify-content: center !important;
+
+        background: rgba(255,255,255,0.08) !important;
+        color: #ffffff !important;
+
+        border: 1px solid rgba(255,255,255,0.25) !important;
+        border-radius: 14px !important;
+
+        font-size: 21px !important;
+        cursor: pointer;
+
+        z-index: 2001 !important;
+
+        box-shadow: none !important;
+
+        transition: background 0.25s ease,
+                    transform 0.25s ease;
+    }
+
+    .sidebar .logo .hamburger-btn:active {
+        transform: scale(0.94);
+    }
+
+    /* COLLAPSIBLE MENU */
+    .sidebar .menu {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 5px;
+
+        max-height: 0;
+        overflow: hidden;
+
+        padding: 0 14px !important;
+        margin: 0 !important;
+
+        opacity: 0;
+        visibility: hidden;
+
+        transition: max-height 0.35s ease,
+                    opacity 0.25s ease,
+                    padding 0.3s ease,
+                    visibility 0.3s ease;
+    }
+
+    /* MENU OPEN */
+    .sidebar .menu.active {
+        max-height: calc(100dvh - 115px);
+        overflow-y: auto;
+
+        padding: 10px 14px 18px !important;
+
+        opacity: 1;
+        visibility: visible;
+    }
+
+    .sidebar .menu a {
+        display: flex !important;
+        align-items: center;
+
+        min-height: 46px;
+        padding: 12px 14px !important;
+
+        border-radius: 9px;
+
+        color: #ffffff !important;
+        text-decoration: none;
+
+        transition: background 0.2s ease;
+    }
+
+    .sidebar .menu a:hover,
+    .sidebar .menu a.active {
+        background: rgba(255,255,255,0.15) !important;
+    }
+
+    /* SIDEBAR OVERLAY */
+    .sidebar-overlay {
+        display: none;
+
+        position: fixed;
+        inset: 0;
+
+        background: rgba(0,0,0,0.35);
+        z-index: 1900;
     }
 
     .sidebar-overlay.active {
         display: block;
-        position: fixed;
-        inset: 0;
-        background: rgba(0,0,0,0.5);
-        z-index: 1999;
     }
 
+    /* MAIN CONTENT */
     .main-content {
         margin-left: 0 !important;
         width: 100% !important;
-        padding: 75px 15px 20px !important;
+
+        padding: 120px 16px 25px !important;
+
         box-sizing: border-box;
     }
 
@@ -506,6 +654,7 @@ table .filter-btn:hover {
         font-size: 22px;
     }
 
+    /* FARMER CARD */
     .card {
         width: 100%;
         box-sizing: border-box;
@@ -516,10 +665,12 @@ table .filter-btn:hover {
         gap: 12px;
     }
 
+    /* FARMER FORM */
     #farmerFormCard form > div:first-child {
         grid-template-columns: 1fr !important;
     }
 
+    /* FARMER TABLE */
     .table-responsive {
         width: 100%;
         overflow-x: auto;
@@ -529,9 +680,33 @@ table .filter-btn:hover {
     .table-responsive table {
         min-width: 650px;
     }
+
+    body.menu-open {
+        overflow: hidden;
+    }
 }
 
-@media screen and (max-width: 480px) {
+/* SMALL MOBILE SCREENS */
+@media screen and (max-width: 420px) {
+
+    .sidebar .logo {
+        min-height: 82px;
+        padding: 10px 14px !important;
+    }
+
+    .sidebar .logo-text h2 {
+        font-size: 17px !important;
+    }
+
+    .sidebar .logo-text p {
+        font-size: 12px !important;
+    }
+
+    .sidebar .logo .hamburger-btn {
+        flex-basis: 48px !important;
+        width: 48px !important;
+        height: 48px !important;
+    }
 
     .main-content {
         padding-left: 12px !important;

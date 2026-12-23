@@ -356,135 +356,343 @@ input[type="date"], th {
         gap: 20px;
     }
 }
-/*humburger css start*/
 
 /* =========================================
-   RESPONSIVE HAMBURGER MENU
+   KSHEERA PROFESSIONAL MOBILE NAVIGATION
 ========================================= */
 
-.hamburger-btn {
-    display: none;
-    position: fixed;
-    top: 15px;
-    left: 15px;
-    width: 44px;
-    height: 44px;
-    background: #15803D;
-    color: #ffffff;
-    border: none;
-    border-radius: 8px;
-    font-size: 21px;
-    cursor: pointer;
-    z-index: 2001;
-    align-items: center;
-    justify-content: center;
-    box-shadow: 0 3px 10px rgba(0,0,0,0.15);
-}
-
-.sidebar-overlay {
+/* Mobile header hidden on desktop */
+.mobile-nav-header {
     display: none;
 }
-
-/* =========================================
-   MOBILE RESPONSIVE
-========================================= */
 
 @media screen and (max-width: 768px) {
 
-    /* Hamburger */
-    .hamburger-btn {
-        display: flex;
-    }
-
-    /* Sidebar hidden by default */
-    .sidebar {
-        position: fixed !important;
+    .mobile-nav-header {
+        display: flex !important;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        position: fixed;
         top: 0;
         left: 0;
-        width: 270px !important;
-        height: 100vh !important;
-        min-height: 100vh;
-        overflow-y: auto;
-        z-index: 2000;
-        transform: translateX(-100%);
-        transition: transform 0.3s ease;
+        width: 100%;
+        min-height: 76px;
+        padding: 10px 16px;
+        box-sizing: border-box;
+        background: #123d2c;
+        color: #ffffff;
+        z-index: 1300;
+        box-shadow: 0 3px 12px rgba(0,0,0,0.18);
     }
 
-    /* Sidebar open */
+    .mobile-brand {
+        min-width: 0;
+    }
+
+    .mobile-brand h2 {
+        margin: 0;
+        font-size: 18px;
+        color: #ffffff;
+    }
+
+    .mobile-brand p {
+        margin: 4px 0 0;
+        font-size: 12px;
+        color: #d1fae5;
+    }
+
+    /* Hamburger beside brand */
+    .hamburger-btn {
+        display: flex !important;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        width: 44px;
+        height: 44px;
+        border: 1px solid rgba(255,255,255,0.3);
+        border-radius: 10px;
+        background: rgba(255,255,255,0.12);
+        color: #ffffff;
+        font-size: 20px;
+        cursor: pointer;
+        z-index: 1301;
+    }
+
+    .hamburger-btn:active {
+        transform: scale(0.95);
+    }
+
+    /* Hide desktop logo on mobile */
+    .sidebar .logo {
+        display: none !important;
+    }
+
+    /* Mobile sidebar drawer */
+    .sidebar {
+        position: fixed !important;
+        top: 76px !important;
+        left: 0 !important;
+        bottom: 0 !important;
+        width: 280px !important;
+        max-width: 85% !important;
+        height: auto !important;
+        z-index: 1250 !important;
+        overflow-y: auto !important;
+        transform: translateX(-100%);
+        transition: transform 0.3s ease;
+        background: #123d2c !important;
+    }
+
     .sidebar.active {
-        transform: translateX(0);
+        transform: translateX(0) !important;
+    }
+
+    .sidebar .menu {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        padding: 18px 12px;
+    }
+
+    .sidebar .menu a {
+        display: flex;
+        align-items: center;
+        min-height: 46px;
+        padding: 12px 14px;
+        box-sizing: border-box;
+        border-radius: 9px;
+        color: #ffffff;
+        text-decoration: none;
+        transition: background 0.2s ease;
+    }
+
+    .sidebar .menu a:hover,
+    .sidebar .menu a.active {
+        background: rgba(255,255,255,0.16);
     }
 
     /* Background overlay */
-    .sidebar-overlay.active {
-        display: block;
+    .sidebar-overlay {
+        display: none;
         position: fixed;
-        inset: 0;
-        background: rgba(0,0,0,0.5);
-        z-index: 1999;
+        inset: 76px 0 0;
+        background: rgba(0,0,0,0.45);
+        z-index: 1200;
     }
 
-    /* Main content */
+    .sidebar-overlay.active {
+        display: block;
+    }
+
+    /* Main content spacing */
     .main-content {
         margin-left: 0 !important;
         width: 100% !important;
-        padding: 75px 15px 20px !important;
         box-sizing: border-box;
+        padding-top: 95px !important;
     }
 
-    /* Header */
-    .dashboard-header {
-        flex-direction: column;
-        align-items: stretch;
-        gap: 15px;
+    body {
+        overflow-x: hidden;
+    }
+}
+
+@media screen and (max-width: 420px) {
+    .mobile-brand h2 {
+        font-size: 16px;
     }
 
-    .profile-card-horizontal {
+    .mobile-nav-header {
+        padding-left: 12px;
+        padding-right: 12px;
+    }
+}
+
+/* =========================================
+   KSHEERA PROFESSIONAL MOBILE NAVIGATION
+========================================= */
+
+/* Mobile header hidden on desktop */
+.mobile-nav-header {
+    display: none;
+}
+
+@media screen and (max-width: 768px) {
+
+    .mobile-nav-header {
+        display: flex !important;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        position: fixed;
+        top: 0;
+        left: 0;
         width: 100%;
+        min-height: 76px;
+        padding: 10px 16px;
         box-sizing: border-box;
-        flex-wrap: wrap;
+        background: #123d2c;
+        color: #ffffff;
+        z-index: 1300;
+        box-shadow: 0 3px 12px rgba(0,0,0,0.18);
     }
 
-    .agent-info-grid {
+    .mobile-brand {
         min-width: 0;
-        width: 100%;
     }
 
-    .info-row-bottom {
-        flex-wrap: wrap;
-        gap: 10px;
+    .mobile-brand h2 {
+        margin: 0;
+        font-size: 18px;
+        color: #ffffff;
     }
 
-    /* Statistics */
-    .stats-grid {
-        grid-template-columns: 1fr;
+    .mobile-brand p {
+        margin: 4px 0 0;
+        font-size: 12px;
+        color: #d1fae5;
     }
 
-    /* Morning / Evening */
-    .session-container {
-        grid-template-columns: 1fr;
+    /* Hamburger beside brand */
+    .hamburger-btn {
+        display: flex !important;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        width: 44px;
+        height: 44px;
+        border: 1px solid rgba(255,255,255,0.3);
+        border-radius: 10px;
+        background: rgba(255,255,255,0.12);
+        color: #ffffff;
+        font-size: 20px;
+        cursor: pointer;
+        z-index: 1301;
     }
 
-    .session-card {
-        width: 100%;
+    .hamburger-btn:active {
+        transform: scale(0.95);
+    }
+
+    /* Hide desktop logo on mobile */
+    .sidebar .logo {
+        display: none !important;
+    }
+
+    /* Mobile sidebar drawer */
+    .sidebar {
+        position: fixed !important;
+        top: 76px !important;
+        left: 0 !important;
+        bottom: 0 !important;
+        width: 280px !important;
+        max-width: 85% !important;
+        height: auto !important;
+        z-index: 1250 !important;
+        overflow-y: auto !important;
+        transform: translateX(-100%);
+        transition: transform 0.3s ease;
+        background: #123d2c !important;
+    }
+
+    .sidebar.active {
+        transform: translateX(0) !important;
+    }
+
+    .sidebar .menu {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        padding: 18px 12px;
+    }
+
+    .sidebar .menu a {
+        display: flex;
+        align-items: center;
+        min-height: 46px;
+        padding: 12px 14px;
         box-sizing: border-box;
+        border-radius: 9px;
+        color: #ffffff;
+        text-decoration: none;
+        transition: background 0.2s ease;
     }
-}
 
-/* Small mobile */
-@media screen and (max-width: 480px) {
+    .sidebar .menu a:hover,
+    .sidebar .menu a.active {
+        background: rgba(255,255,255,0.16);
+    }
 
+    /* Background overlay */
+    .sidebar-overlay {
+        display: none;
+        position: fixed;
+        inset: 76px 0 0;
+        background: rgba(0,0,0,0.45);
+        z-index: 1200;
+    }
+
+    .sidebar-overlay.active {
+        display: block;
+    }
+
+    /* Main content spacing */
     .main-content {
-        padding-left: 12px !important;
-        padding-right: 12px !important;
+        margin-left: 0 !important;
+        width: 100% !important;
+        box-sizing: border-box;
+        padding-top: 95px !important;
     }
 
-    .header-title h1 {
-        font-size: 21px;
-    }
-
-    .profile-card-horizontal {
-        padding: 12px;
+    body {
+        overflow-x: hidden;
     }
 }
-/*humburger css end*/
+
+@media screen and (max-width: 420px) {
+    .mobile-brand h2 {
+        font-size: 16px;
+    }
+
+    .mobile-nav-header {
+        padding-left: 12px;
+        padding-right: 12px;
+    }
+}
+
+/* Professional navigation interaction */
+
+@media screen and (max-width: 768px) {
+
+    .sidebar {
+        transition: transform 0.3s ease-in-out !important;
+        will-change: transform;
+    }
+
+    .sidebar-overlay {
+        transition: opacity 0.3s ease;
+    }
+
+    body.menu-open {
+        overflow: hidden;
+    }
+
+    .hamburger-btn {
+        transition: background 0.25s ease,
+                    transform 0.2s ease;
+    }
+
+    .hamburger-btn:hover {
+        background: rgba(255,255,255,0.22);
+    }
+
+    .sidebar .menu a {
+        transition: background 0.2s ease,
+                    padding-left 0.2s ease;
+    }
+
+    .sidebar .menu a:hover {
+        padding-left: 19px;
+    }
+}

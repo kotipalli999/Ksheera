@@ -8,26 +8,28 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"><!-- ఫాంట్ అవసమ్ ఐకాన్స్ కొరకు లింక్ సరిచేయబడింది -->
 </head>
 <body>
+     <!-- Sidebar -->
+    <!-- Ksheera Sidebar Navigation -->
+<div class="sidebar" id="sidebar">
 
-<!-- Mobile Hamburger Button -->
-<button type="button" class="hamburger-btn"
-        id="hamburgerBtn"
-        aria-label="Toggle navigation"
-        aria-expanded="false">
-    <i class="fa-solid fa-bars"></i>
-</button>
-
-<!-- Mobile Overlay -->
-<div class="sidebar-overlay" id="sidebarOverlay"></div>
-
-
-    <!-- 1. సైడ్‌బార్ ప్యానెల్ -->
-    <div class="sidebar" id="sidebar">
-            <div class="logo">
+        <div class="logo">
+            <div class="logo-text">
             <h2>🥛 Ksheera Accounting</h2>
             <p>Collection Agent</p>
         </div>
-        <div class="menu">
+         <!-- Hamburger toggle beside logo -->
+        <button type="button"
+                class="hamburger-btn"
+                id="hamburgerBtn"
+                aria-label="Open navigation menu"
+                aria-expanded="false"
+                aria-controls="agentMenu">
+
+            <i class="fa-solid fa-bars"></i>
+        </button>
+        </div>
+
+          <div class="menu" id="agentMenu">
             <a href="/collectionagentdashboardmenu" class="active">📊 Dashboard</a>
             <a href="/agent/profile">👤 Profile</a>
             <a href="/agent/farmers">🚜 Farmers</a>
@@ -354,13 +356,11 @@ document.addEventListener("DOMContentLoaded", function () {
 // 4. PDF DOWNLOAD
 // ==========================================
 
-function downloadDashboardPDF() {
 
-    const fromDate =
-        document.getElementById("fromDate").value;
+async function downloadDashboardPDF() {
 
-    const toDate =
-        document.getElementById("toDate").value;
+    const fromDate = document.getElementById("fromDate").value;
+    const toDate = document.getElementById("toDate").value;
 
     if (!fromDate || !toDate) {
         alert("Please select dates first.");
@@ -372,15 +372,77 @@ function downloadDashboardPDF() {
         return;
     }
 
-    const element =
-        document.getElementById("dashboardPDF");
+    const element = document.getElementById("dashboardPDF");
+
+    // Convert YYYY-MM-DD into DD-MM-YYYY
+    function formatDate(dateString) {
+        const parts = dateString.split("-");
+        return `${parts[2]}-${parts[1]}-${parts[0]}`;
+    }
+
+    // Create a temporary date range section for PDF
+    const dateHeader = document.createElement("div");
+
+    dateHeader.innerHTML = `
+        <div style="
+            text-align:center;
+            padding:15px;
+            margin-bottom:20px;
+            border-bottom:2px solid #15803D;
+            font-family:Arial,sans-serif;
+        ">
+            <h2 style="
+                color:#15803D;
+                margin:0 0 12px 0;
+                font-size:22px;
+            ">
+                🥛 Ksheera Accounting
+            </h2>
+
+            <h3 style="
+                margin:5px 0;
+                color:#334155;
+                font-size:17px;
+            ">
+                Collection Agent Dashboard Report
+            </h3>
+
+            <p style="
+                margin:12px 0 5px;
+                font-size:14px;
+                color:#334155;
+                font-weight:bold;
+            ">
+                Report Period
+            </p>
+
+            <p style="
+                margin:0;
+                font-size:15px;
+                color:#15803D;
+                font-weight:bold;
+            ">
+                From: ${formatDate(fromDate)}
+                &nbsp;&nbsp; To: ${formatDate(toDate)}
+            </p>
+
+            <p style="
+                margin:8px 0 0;
+                font-size:11px;
+                color:#64748B;
+            ">
+                Generated on: ${new Date().toLocaleDateString("en-IN")}
+            </p>
+        </div>
+    `;
+
+    // Insert date section before dashboard statistics
+    element.insertBefore(dateHeader, element.firstChild);
 
     const options = {
-
         margin: 10,
 
-        filename:
-            `Dashboard_Report_${fromDate}_to_${toDate}.pdf`,
+        filename: `Dashboard_Report_${fromDate}_to_${toDate}.pdf`,
 
         image: {
             type: "jpeg",
@@ -399,13 +461,21 @@ function downloadDashboardPDF() {
         }
     };
 
-    html2pdf()
-        .set(options)
-        .from(element)
-        .save();
+    try {
+        await html2pdf()
+            .set(options)
+            .from(element)
+            .save();
+
+    } catch (error) {
+        console.error("PDF Download Error:", error);
+        alert("Unable to generate PDF. Please try again.");
+
+    } finally {
+        // Remove temporary date section from dashboard
+        dateHeader.remove();
+    }
 }
-
-
 // ==========================================
 // 5. LIVE DATE AND TIME
 // ==========================================
@@ -451,39 +521,46 @@ document.querySelector(".logout")
     }
 
 });
-/*hamburger effect start*/
 
-/* =================================
-   HAMBURGER MENU FUNCTIONALITY
-================================= */
+/* =========================================
+   KSHEERA HAMBURGER MENU
+========================================= */
 
 document.addEventListener("DOMContentLoaded", function () {
 
     const hamburgerBtn = document.getElementById("hamburgerBtn");
-    const sidebar = document.getElementById("sidebar");
-    const overlay = document.getElementById("sidebarOverlay");
+    const navMenu = document.getElementById("agentMenu");
 
-    if (!hamburgerBtn || !sidebar || !overlay) return;
+    if (!hamburgerBtn || !navMenu) {
+        console.error("Ksheera navigation elements not found.");
+        return;
+    }
 
-    const icon = hamburgerBtn.querySelector("i");
+    const menuIcon = hamburgerBtn.querySelector("i");
 
     function openMenu() {
-        sidebar.classList.add("active");
-        overlay.classList.add("active");
+        navMenu.classList.add("active");
+        document.body.classList.add("menu-open");
+
         hamburgerBtn.setAttribute("aria-expanded", "true");
-        icon.classList.replace("fa-bars", "fa-xmark");
+        hamburgerBtn.setAttribute("aria-label", "Close navigation menu");
+
+        menuIcon.classList.replace("fa-bars", "fa-xmark");
     }
 
     function closeMenu() {
-        sidebar.classList.remove("active");
-        overlay.classList.remove("active");
+        navMenu.classList.remove("active");
+        document.body.classList.remove("menu-open");
+
         hamburgerBtn.setAttribute("aria-expanded", "false");
-        icon.classList.replace("fa-xmark", "fa-bars");
+        hamburgerBtn.setAttribute("aria-label", "Open navigation menu");
+
+        menuIcon.classList.replace("fa-xmark", "fa-bars");
     }
 
     hamburgerBtn.addEventListener("click", function () {
 
-        if (sidebar.classList.contains("active")) {
+        if (navMenu.classList.contains("active")) {
             closeMenu();
         } else {
             openMenu();
@@ -491,18 +568,19 @@ document.addEventListener("DOMContentLoaded", function () {
 
     });
 
-    overlay.addEventListener("click", closeMenu);
-
-    sidebar.querySelectorAll(".menu a").forEach(link => {
+    // Close after selecting a navigation link
+    navMenu.querySelectorAll("a").forEach(function (link) {
         link.addEventListener("click", closeMenu);
     });
 
-    document.addEventListener("keydown", function (e) {
-        if (e.key === "Escape") {
+    // Close with Escape key
+    document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") {
             closeMenu();
         }
     });
 
+    // Close menu when switching to desktop
     window.addEventListener("resize", function () {
         if (window.innerWidth > 768) {
             closeMenu();
@@ -510,10 +588,8 @@ document.addEventListener("DOMContentLoaded", function () {
     });
 
 });
-/*humburger effect end*/
 
 </script>
-
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 </body>
 </html>

@@ -9,14 +9,25 @@
 <script src="/socket.io/socket.io.js"></script>
 </head>
 <body>
-    <div class="sidebar">
-        <div class="logo">
+    <div class="sidebar" id="sidebar">
+
+    <div class="logo">
+
+        <div class="logo-text">
             <h2>🥛 Ksheera Accounting</h2>
             <p>Collection Agent</p>
         </div>
-<div class="mobile-menu-btn" onclick="toggleMenu()">
-    ☰ Menu
-</div>
+
+        <button type="button"
+                class="mobile-menu-btn"
+                id="mobileMenuBtn"
+                onclick="toggleMenu()"
+                aria-label="Toggle navigation menu"
+                aria-expanded="false">
+            <i class="fa-solid fa-bars"></i>
+        </button>
+
+    </div>
 
         <div class="menu" id="sidebarMenu">
             <a href="/collectionagentdashboardmenu">📊 Dashboard</a>
@@ -30,31 +41,13 @@
             <a href="">⚙️ Settings</a>
             <a href="/collectionagentlogout" class="logout">🚪 Logout</a>
         </div>
-    </div>
+        </div>
 
+    <!-- Main content starts below the mobile hamburger header -->
     <div class="main-content">
-        <header class="page-header">
-            <h1>🥛 Milk Collection</h1>
-            <a href="/collectionagentdashboardmenu" class="filter-btn back-btn">
-                <i class="fa-solid fa-arrow-left"></i> Back to Dashboard
-            </a>
-        </header>
-        <div class="tenant-info">
-
-    <h3>🏢 {{tenantName}}</h3>
-
-    <p><strong>Tenant ID:</strong> {{tenantId}}</p>
-
-    <p><strong>Collection Center:</strong> {{centerName}}</p>
-
-    <p><strong>Village:</strong> {{village}}</p>
-
-    <p><strong>Agent:</strong> {{agent.name}}</p>
-
-</div>
 
         <div class="card">
-            <div class="section-header">
+        <div class="section-header">
                 <h2>
                     {{#if collection}}
                         ✏️ Edit Milk Record
@@ -428,6 +421,7 @@
             </div>
         </div>
     </div>
+</div> <!-- End main-content -->
 
     <script>
 (function () {
@@ -1138,11 +1132,23 @@ function bindCalculationEvents() {
 
     initialize();
 })();
-//togole option//
+//hunburg menu toggle start
 function toggleMenu() {
-    document
-        .getElementById("sidebarMenu")
-        .classList.toggle("show");
+    const menu = document.getElementById("sidebarMenu");
+    const button = document.getElementById("mobileMenuBtn");
+
+    if (!menu || !button) return;
+
+    const icon = button.querySelector("i");
+
+    menu.classList.toggle("active");
+
+    const isOpen = menu.classList.contains("active");
+
+    button.setAttribute("aria-expanded", isOpen);
+
+    icon.classList.toggle("fa-bars", !isOpen);
+    icon.classList.toggle("fa-xmark", isOpen);
 }
 
 </script>

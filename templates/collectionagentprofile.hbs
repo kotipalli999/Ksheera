@@ -10,25 +10,36 @@
 href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 </head>
 <body>
+    <!-- Mobile Navigation Header -->
+<div class="mobile-nav-header">
+    <div class="mobile-brand">
+        <h2>🥛 Ksheera Accounting</h2>
+        <p>Collection Agent</p>
+    </div>
 
-<!-- Mobile Hamburger Button -->
-<button type="button"
-        class="hamburger-btn"
-        id="hamburgerBtn"
-        aria-label="Toggle navigation"
-        aria-expanded="false">
-    <i class="fa-solid fa-bars"></i>
-</button>
+    <button type="button"
+            class="hamburger-btn"
+            id="hamburgerBtn"
+            aria-label="Toggle navigation"
+            aria-expanded="false"
+            aria-controls="sidebar">
+        <i class="fa-solid fa-bars"></i>
+    </button>
+</div>
 
 <!-- Sidebar Overlay -->
 <div class="sidebar-overlay" id="sidebarOverlay"></div>
 
-    <!-- 1. సైడ్‌బార్ ప్యానెల్ -->
-    <div class="sidebar" id="sidebar">
+<!-- Sidebar -->
+<div class="sidebar" id="sidebar">
+
+    <!-- Desktop Logo -->
+
             <div class="logo">
             <h2>🥛 Ksheera Accounting</h2>
             <p>Collection Agent</p>
         </div>
+         <!-- Navigation Menu -->
         <div class="menu">
             <a href="/collectionagentdashboardmenu">📊 Dashboard</a>
             <a href="/agent/profile"  class="active">👤 Profile</a> <!-- లింక్ ఇక్కడ సరిచేయబడింది -->
@@ -211,10 +222,10 @@ async function loadTodayStats() {
 }
 
 document.addEventListener("DOMContentLoaded", loadTodayStats);
-/*humburger menu toggle start*/
 
 /* =========================================
-   HAMBURGER MENU
+   KSHEERA PROFESSIONAL HAMBURGER MENU
+   Collection Agent Profile
 ========================================= */
 
 document.addEventListener("DOMContentLoaded", function () {
@@ -223,33 +234,73 @@ document.addEventListener("DOMContentLoaded", function () {
     const sidebar = document.getElementById("sidebar");
     const overlay = document.getElementById("sidebarOverlay");
 
-    if (!hamburgerBtn || !sidebar || !overlay) return;
+    // Validate navigation elements
+    if (!hamburgerBtn || !sidebar || !overlay) {
+        console.error("Ksheera navigation elements not found.");
+        return;
+    }
 
     const icon = hamburgerBtn.querySelector("i");
+
+    if (!icon) {
+        console.error("Hamburger icon not found.");
+        return;
+    }
+
+    // Prevent multiple initialization
+    if (hamburgerBtn.dataset.initialized === "true") {
+        return;
+    }
+
+    hamburgerBtn.dataset.initialized = "true";
+
+    // =====================================
+    // OPEN MENU
+    // =====================================
 
     function openMenu() {
 
         sidebar.classList.add("active");
         overlay.classList.add("active");
 
-        hamburgerBtn.setAttribute("aria-expanded", "true");
+        document.body.classList.add("menu-open");
 
-        icon.classList.replace("fa-bars", "fa-xmark");
+        hamburgerBtn.setAttribute("aria-expanded", "true");
+        hamburgerBtn.setAttribute("aria-label", "Close navigation menu");
+
+        icon.classList.remove("fa-bars");
+        icon.classList.add("fa-xmark");
+
     }
+
+    // =====================================
+    // CLOSE MENU
+    // =====================================
 
     function closeMenu() {
 
         sidebar.classList.remove("active");
         overlay.classList.remove("active");
 
-        hamburgerBtn.setAttribute("aria-expanded", "false");
+        document.body.classList.remove("menu-open");
 
-        icon.classList.replace("fa-xmark", "fa-bars");
+        hamburgerBtn.setAttribute("aria-expanded", "false");
+        hamburgerBtn.setAttribute("aria-label", "Open navigation menu");
+
+        icon.classList.remove("fa-xmark");
+        icon.classList.add("fa-bars");
+
     }
+
+    // =====================================
+    // HAMBURGER BUTTON CLICK
+    // =====================================
 
     hamburgerBtn.addEventListener("click", function () {
 
-        if (sidebar.classList.contains("active")) {
+        const isOpen = sidebar.classList.contains("active");
+
+        if (isOpen) {
             closeMenu();
         } else {
             openMenu();
@@ -257,17 +308,30 @@ document.addEventListener("DOMContentLoaded", function () {
 
     });
 
-    // Close when clicking outside
-    overlay.addEventListener("click", closeMenu);
+    // =====================================
+    // CLOSE WHEN CLICKING OVERLAY
+    // =====================================
 
-    // Close after clicking menu item
-    sidebar.querySelectorAll(".menu a").forEach(link => {
+    overlay.addEventListener("click", function () {
+        closeMenu();
+    });
 
-        link.addEventListener("click", closeMenu);
+    // =====================================
+    // CLOSE AFTER NAVIGATION CLICK
+    // =====================================
+
+    sidebar.querySelectorAll(".menu a").forEach(function (link) {
+
+        link.addEventListener("click", function () {
+            closeMenu();
+        });
 
     });
 
-    // Close using Escape key
+    // =====================================
+    // CLOSE USING ESCAPE KEY
+    // =====================================
+
     document.addEventListener("keydown", function (event) {
 
         if (event.key === "Escape") {
@@ -276,7 +340,10 @@ document.addEventListener("DOMContentLoaded", function () {
 
     });
 
-    // Reset when switching to desktop
+    // =====================================
+    // DESKTOP / MOBILE RESIZE HANDLING
+    // =====================================
+
     window.addEventListener("resize", function () {
 
         if (window.innerWidth > 768) {
@@ -285,8 +352,16 @@ document.addEventListener("DOMContentLoaded", function () {
 
     });
 
+    // =====================================
+    // INITIAL STATE
+    // =====================================
+
+    closeMenu();
+
 });
-/*humburger end*/
+/* =========================================
+   KSHEERA HAMBURGER MENU END
+========================================= */
 </script>
 </body>
 </html>

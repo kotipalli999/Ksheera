@@ -9,20 +9,31 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 </head>
 <body>
-    <button type="button" class="hamburger-btn" id="hamburgerBtn"
-        aria-label="Toggle navigation" aria-expanded="false">
-    <i class="fa-solid fa-bars"></i>
-</button>
+    <!-- Sidebar -->
+<div class="sidebar" id="sidebar">
 
-<div class="sidebar-overlay" id="sidebarOverlay"></div>
+    <!-- Logo and Hamburger Header -->
+    <div class="logo">
 
-    <!-- 1. సైడ్‌బార్ ప్యానెల్ (యాక్టివ్ ట్యాబ్ మార్చబడింది) -->
-    <div class="sidebar" id="sidebar">
-            <div class="logo">
+        <div class="logo-text">
             <h2>🥛 Ksheera Accounting</h2>
             <p>Collection Agent</p>
         </div>
-        <div class="menu">
+
+        <button type="button"
+                class="hamburger-btn"
+                id="hamburgerBtn"
+                aria-label="Open navigation menu"
+                aria-expanded="false"
+                aria-controls="agentMenu">
+
+            <i class="fa-solid fa-bars"></i>
+        </button>
+
+    </div>
+
+    <!-- Navigation Menu -->
+    <div class="menu" id="agentMenu">
             <a href="/collectionagentdashboardmenu">📊 Dashboard</a>
             <a href="/agent/profile">👤 Profile</a>
             <a href="/agent/farmers" class="active">🚜 Farmers</a>
@@ -35,20 +46,11 @@
             <a href="/logout" class="logout">🚪 Logout</a>
         </div>
     </div>
+    <!-- Sidebar Overlay -->
+<div class="sidebar-overlay" id="sidebarOverlay"></div>
 
     <!-- 2. మెయిన్ కంటెంట్ -->
     <div class="main-content">
-        <header>
-            <h1>🚜 Farmers Management</h1>
-            <!-- ⬅️ డ్యాష్‌బోర్డ్‌కు వెళ్లే బ్యాక్ బటన్ -->
-           <a href="/collectionagentdashboardmenu"
-   class="filter-btn"
-   style="text-decoration: none; background: #64748B;">
-    <i class="fa-solid fa-arrow-left"></i>
-    Back to Dashboard
-</a>
-</header>
-
         <div class="card">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
                 <h2>{{#if farmer}}✏️ Edit Farmer Details{{else}}👥 Registered Farmers{{/if}}</h2>
@@ -221,50 +223,70 @@
    HAMBURGER MENU TOGGLE
 ===================================== */
 
+
+/* =====================================
+   KSHEERA MOBILE NAVIGATION
+===================================== */
+
 document.addEventListener("DOMContentLoaded", function () {
 
     const hamburgerBtn = document.getElementById("hamburgerBtn");
     const sidebar = document.getElementById("sidebar");
+    const menu = document.getElementById("agentMenu");
     const overlay = document.getElementById("sidebarOverlay");
 
-    if (!hamburgerBtn || !sidebar || !overlay) return;
+    if (!hamburgerBtn || !sidebar || !menu || !overlay) {
+        return;
+    }
 
     const icon = hamburgerBtn.querySelector("i");
 
     function openMenu() {
-        sidebar.classList.add("active");
+
+        menu.classList.add("active");
         overlay.classList.add("active");
+        document.body.classList.add("menu-open");
 
         hamburgerBtn.setAttribute("aria-expanded", "true");
+        hamburgerBtn.setAttribute("aria-label", "Close navigation menu");
 
-        icon.classList.replace("fa-bars", "fa-xmark");
+        icon.classList.remove("fa-bars");
+        icon.classList.add("fa-xmark");
     }
 
     function closeMenu() {
-        sidebar.classList.remove("active");
+
+        menu.classList.remove("active");
         overlay.classList.remove("active");
+        document.body.classList.remove("menu-open");
 
         hamburgerBtn.setAttribute("aria-expanded", "false");
+        hamburgerBtn.setAttribute("aria-label", "Open navigation menu");
 
-        icon.classList.replace("fa-xmark", "fa-bars");
+        icon.classList.remove("fa-xmark");
+        icon.classList.add("fa-bars");
     }
 
     hamburgerBtn.addEventListener("click", function () {
-        if (sidebar.classList.contains("active")) {
+
+        if (menu.classList.contains("active")) {
             closeMenu();
         } else {
             openMenu();
         }
+
     });
 
     overlay.addEventListener("click", closeMenu);
 
-    sidebar.querySelectorAll(".menu a").forEach(link => {
+    menu.querySelectorAll("a").forEach(function (link) {
         link.addEventListener("click", closeMenu);
     });
 
-    document.addEventListener("keydown", function (e) {
-        if (e.key === "Escape") closeMenu();
+    document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") {
+            closeMenu();
+        }
     });
 
     window.addEventListener("resize", function () {
@@ -273,7 +295,10 @@ document.addEventListener("DOMContentLoaded", function () {
         }
     });
 
+    closeMenu();
+
 });
-    </script>
+
+</script>
 </body>
 </html>
