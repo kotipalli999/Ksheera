@@ -1181,7 +1181,12 @@ app.get("/milkcollection", isAgentLoggedIn, async (req, res) => {
         const farmers = await Farmer.find()
             .sort({ name: 1 }) // or farmerName if your Farmer schema uses that field
             .lean();
+const lastDefaults = req.session.lastMilkEntryDefaults || {};
 
+farmers.forEach(farmer => {
+    farmer.isLastSelected =
+        String(farmer._id) === String(lastDefaults.farmerId);
+});
         // Today's Date
         const startOfToday = new Date();
         startOfToday.setHours(0, 0, 0, 0);
@@ -1246,7 +1251,9 @@ app.get("/milkcollection", isAgentLoggedIn, async (req, res) => {
                 totalMilk: 0,
                 totalAmount: 0,
                 totalEntries: 0
-            }
+            },
+            // Last successful milk entry selections
+lastMilkEntryDefaults: req.session.lastMilkEntryDefaults || {},
 
         });
 
@@ -1414,10 +1421,20 @@ if (!ledgerExists) {
 
 }
 await recalculateFarmer(newCollection.farmerId, req.models);
+
+// Remember selections only after successful entry
+req.session.lastMilkEntryDefaults = {
+    farmerId: String(farmer._id),
+    session: session,
+    milkType: milkType,
+    calcMethod: calcMethod,
+    manualEntry: req.body.manualEntry === "on",
+    collectionDate: selectedCollectionDate.toISOString().slice(0, 10)
+};
+
 console.log("Milk Entry Added:", farmer.name);
 
 res.redirect("/milkcollection");
-
 
     } catch (error) {
 

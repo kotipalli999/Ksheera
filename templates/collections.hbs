@@ -162,7 +162,11 @@
     {{#each farmers}}
 <option
     value="{{this._id}}"
-    {{#if (eq ../collection.farmerId this._id)}}selected{{/if}}
+    {{#if ../collection}}
+        {{#if (eq ../collection.farmerId this._id)}}selected{{/if}}
+    {{else}}
+        {{#if this.isLastSelected}}selected{{/if}}
+    {{/if}}
 >
     [{{this.farmerId}}] - {{this.name}}
 </option>
@@ -173,42 +177,102 @@
                         <div class="form-group">
                             <label for="session">Session</label>
                             <select name="session" id="session" required class="input-control">
-                                <option value="Morning" {{#if (eq collection.session "Morning")}}selected{{/if}}>🌅 Morning</option>
-                                <option value="Evening" {{#if (eq collection.session "Evening")}}selected{{/if}}>🌌 Evening</option>
+                                <option value="Morning"
+    {{#if collection}}
+        {{#if (eq collection.session "Morning")}}selected{{/if}}
+    {{else}}
+        {{#if (eq lastMilkEntryDefaults.session "Morning")}}selected{{/if}}
+    {{/if}}>
+    🌅 Morning
+</option>
+
+<option value="Evening"
+    {{#if collection}}
+        {{#if (eq collection.session "Evening")}}selected{{/if}}
+    {{else}}
+        {{#if (eq lastMilkEntryDefaults.session "Evening")}}selected{{/if}}
+    {{/if}}>
+    🌌 Evening
+</option>
                             </select>
                         </div>
 
                         <div class="form-group">
                             <label for="milkType">Milk Type</label>
                             <select name="milkType" id="milkType" required class="input-control">
-                                <option value="Cow" {{#if (eq collection.milkType "Cow")}}selected{{/if}}>🐄 Cow</option>
-                                <option value="Buffalo" {{#if (eq collection.milkType "Buffalo")}}selected{{/if}}>🐃 Buffalo</option>
+                                <option value="Cow"
+    {{#if collection}}
+        {{#if (eq collection.milkType "Cow")}}selected{{/if}}
+    {{else}}
+        {{#if (eq lastMilkEntryDefaults.milkType "Cow")}}selected{{/if}}
+    {{/if}}>
+    🐄 Cow
+</option>
+
+<option value="Buffalo"
+    {{#if collection}}
+        {{#if (eq collection.milkType "Buffalo")}}selected{{/if}}
+    {{else}}
+        {{#if (eq lastMilkEntryDefaults.milkType "Buffalo")}}selected{{/if}}
+    {{/if}}>
+    🐃 Buffalo
+</option>
                             </select>
                         </div>
 
                         <div class="form-group">
                             <label for="calcMethod">Calculation Method</label>
                             <select name="calcMethod" id="calcMethod" required class="input-control">
-                                <option value="dynamicTS" {{#if (eq collection.calcMethod "dynamicTS")}}selected{{/if}}>
-                                    📈 TS Method
-                                </option>
-                                <option value="twoAxis" {{#if (eq collection.calcMethod "twoAxis")}}selected{{/if}}>
-                                    🔀 Two-Axis Method
-                                </option>
-                                <option value="fatBased" {{#if (eq collection.calcMethod "fatBased")}}selected{{/if}}>
-                                    🥛 Fat Based Method
-                                </option>
-                                <option value="manualRate" {{#if (eq collection.calcMethod "manualRate")}}selected{{/if}}>
-            ✍️ Manual Rate Method
-        </option>
+                                <option value="dynamicTS"
+    {{#if collection}}
+        {{#if (eq collection.calcMethod "dynamicTS")}}selected{{/if}}
+    {{else}}
+        {{#if (eq lastMilkEntryDefaults.calcMethod "dynamicTS")}}selected{{/if}}
+    {{/if}}>
+    📈 TS Method
+</option>
+
+<option value="twoAxis"
+    {{#if collection}}
+        {{#if (eq collection.calcMethod "twoAxis")}}selected{{/if}}
+    {{else}}
+        {{#if (eq lastMilkEntryDefaults.calcMethod "twoAxis")}}selected{{/if}}
+    {{/if}}>
+    🔀 Two-Axis Method
+</option>
+
+<option value="fatBased"
+    {{#if collection}}
+        {{#if (eq collection.calcMethod "fatBased")}}selected{{/if}}
+    {{else}}
+        {{#if (eq lastMilkEntryDefaults.calcMethod "fatBased")}}selected{{/if}}
+    {{/if}}>
+    🥛 Fat Based Method
+</option>
+
+<option value="manualRate"
+    {{#if collection}}
+        {{#if (eq collection.calcMethod "manualRate")}}selected{{/if}}
+    {{else}}
+        {{#if (eq lastMilkEntryDefaults.calcMethod "manualRate")}}selected{{/if}}
+    {{/if}}>
+    ✍️ Manual Rate Method
+</option>
 
                             </select>
                         </div>
 
                         <div class="form-group full-width">
                             <label class="checkbox-label" for="manualEntry">
-                                <input type="checkbox" id="manualEntry" name="manualEntry">
-                                <span>⚠️ Machine Not Working? Enter Readings Manually</span>
+                                <input
+    type="checkbox"
+    id="manualEntry"
+    name="manualEntry"
+    {{#unless collection}}
+        {{#if lastMilkEntryDefaults.manualEntry}}checked{{/if}}
+    {{/unless}}
+>
+<span>⚠️ Machine Not Working? Enter Readings Manually</span>
                             </label>
                         </div>
 
@@ -264,7 +328,7 @@
             type="date"
             name="collectionDate"
             id="collectionDate"
-            value="{{#if collection}}{{collection.collectionDate}}{{/if}}"
+            value="{{#if collection}}{{collection.collectionDate}}{{else}}{{lastMilkEntryDefaults.collectionDate}}{{/if}}"
             required
             class="input-control"
         >
@@ -1098,7 +1162,7 @@ function bindCalculationEvents() {
         bindFarmerSelection();
 
         updateCalcMethodUI();
-        setManualMode(false);
+        setManualMode(Boolean(el.manualEntry?.checked));
         initSocket();
         if (el.collectionDate) {
 
