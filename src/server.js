@@ -9,6 +9,8 @@ mongoose.connect(process.env.MONGODB_URI)
   .catch((err) => {
     console.log("MongoDB Connection Error:", err);
   });
+const crypto = require("crypto");
+const { Resend } = require("resend");
 const express = require("express");
 const path = require("path");
 const http = require("http");
@@ -51,8 +53,6 @@ const storage = multer.diskStorage({
 });
 
 const upload = multer({ storage });
-const tenantDb = require("./middleware/tenantDb");
-
 /* Middlewares */
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
@@ -67,8 +67,6 @@ app.use(
 );
 app.use(tenantMiddleware);
 
-/* Tenant Middleware - MUST be after session */
-app.use(tenantDb);
 
 /* Authentication Middlewares */
 function isAgentLoggedIn(req, res, next) {
@@ -168,6 +166,10 @@ app.get("/collectionagentforgotpassword", (req, res) => {
 });
 app.get("/adminlogin", (req, res) => {
     res.render("adminlogin");
+});
+
+app.get("/adminforgotpassword", (req, res) => {
+    res.render("adminforgotpassword");
 });
 app.get("/super-admin/login", (req, res) => {
     res.render("adminlogin");
@@ -370,63 +372,193 @@ app.get("/logout", (req, res) => {
   });
 });
 
-/* Collection Agent Forgot Password */
+
+
+/* ==========================================================
+   COLLECTION AGENT FORGOT PASSWORD - MASTER DATABASE
+   ========================================================== */
+
+// POST: Generate token and send reset email
 app.post("/collectionagentforgotpassword", async (req, res) => {
-  try {
-    const { username, mobile } = req.body;
+    try {
+        const email = req.body.email?.trim().toLowerCase();
 
-    // Collection Agent is stored in MASTER DB
-    const { CollectionAgent } = require("./mongodb");
+        if (!email) {
+            return res.status(400).send("Please enter your registered email.");
+        }
 
-    const agent = await CollectionAgent.findOne({
-      username: username.trim(),
-      mobile: mobile.trim()
-    });
+        // Resend configuration
+        const apiKey = process.env.RESEND_API_KEY;
+        const fromEmail = process.env.RESEND_FROM_EMAIL;
+        const appUrl = process.env.APP_BASE_URL;
 
-    if (!agent) {
-      return res.send("Invalid Username or Mobile Number");
+        if (!apiKey || !fromEmail || !appUrl) {
+            console.error("Password reset email configuration is missing.");
+            return res.status(500).send("Email service is not configured.");
+        }
+
+        // CollectionAgent is stored in MASTER DATABASE
+        const agent = await CollectionAgent.findOne({ email });
+
+        // Generic response prevents email address enumeration
+        const genericMessage =
+            "If this email is registered, a password reset link will be sent.";
+
+        if (!agent) {
+            return res.status(200).send(genericMessage);
+        }
+
+        // Generate secure random token
+        const rawToken = crypto.randomBytes(32).toString("hex");
+
+        // Store only SHA-256 hash in database
+        const hashedToken = crypto
+            .createHash("sha256")
+            .update(rawToken)
+            .digest("hex");
+
+        const expiry = new Date(Date.now() + 15 * 60 * 1000);
+
+        agent.resetPasswordToken = hashedToken;
+        agent.resetPasswordExpires = expiry;
+
+        await agent.save();
+
+        // Build reset link using configured application URL
+        const resetLink =
+            `${appUrl.replace(/\/$/, "")}/collectionagentresetpassword?token=${rawToken}`;
+
+        // Send email using Resend
+        const resend = new Resend(apiKey);
+
+        const { error } = await resend.emails.send({
+            from: fromEmail,
+            to: agent.email,
+            subject: "Ksheera - Collection Agent Password Reset",
+            html: `
+                <div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;">
+                    <h2>Ksheera Password Reset</h2>
+
+                    <p>Hello ${agent.name || "Collection Agent"},</p>
+
+                    <p>
+                        We received a request to reset your Ksheera
+                        Collection Agent account password.
+                    </p>
+
+                    <p>
+                        <a href="${resetLink}"
+                           style="display:inline-block;padding:12px 22px;
+                           background:#1769aa;color:#ffffff;
+                           text-decoration:none;border-radius:5px;">
+                            Reset Password
+                        </a>
+                    </p>
+
+                    <p>This link expires in 15 minutes.</p>
+
+                    <p>If you did not request this, please ignore this email.</p>
+
+                    <p>Regards,<br>Ksheera Team</p>
+                </div>
+            `
+        });
+
+        if (error) {
+            // Remove unusable token if email delivery fails
+            agent.resetPasswordToken = null;
+            agent.resetPasswordExpires = null;
+            await agent.save();
+
+            console.error("Resend Email Error:", error);
+            return res.status(500).send("Unable to send reset email. Please try again.");
+        }
+
+        return res.status(200).send(genericMessage);
+
+    } catch (error) {
+        console.error("Collection Agent Forgot Password Error:", error);
+        return res.status(500).send("Server Error");
     }
-
-    res.redirect(`/collectionagentresetpassword/${agent._id}`);
-
-  } catch (error) {
-    console.log(error);
-    res.status(500).send("Server Error");
-  }
 });
 
-/* Collection Agent Reset Password */
-app.get("/collectionagentresetpassword/:id", (req, res) => {
-  res.render("collectionagentresetpassword", { id: req.params.id });
+
+/* ==========================================================
+   COLLECTION AGENT RESET PASSWORD - MASTER DATABASE
+   ========================================================== */
+
+// GET: Display reset-password page
+app.get("/collectionagentresetpassword", (req, res) => {
+    res.render("collectionagentresetpassword");
 });
 
-app.post("/collectionagentresetpassword/:id", async (req, res) => {
-  try {
 
-    const { password } = req.body;
+// POST: Validate token and update password
+app.post("/collectionagentresetpassword", async (req, res) => {
+    try {
+        const { token, password, confirm_password } = req.body;
 
-    // CollectionAgent exists ONLY in MASTER DB
-    const { CollectionAgent } = require("./mongodb");
+        if (!token || !password || !confirm_password) {
+            return res.status(400).send("All fields are required.");
+        }
 
-    const hashedPassword =
-      await bcrypt.hash(password, 10);
+        if (password !== confirm_password) {
+            return res.status(400).send("Passwords do not match.");
+        }
 
-    await CollectionAgent.findByIdAndUpdate(
-      req.params.id,
-      {
-        password: hashedPassword
-      }
-    );
+        // Match the password rules used by the reset page
+        const passwordValid =
+            password.length >= 8 &&
+            /[A-Z]/.test(password) &&
+            /[a-z]/.test(password) &&
+            /[0-9]/.test(password) &&
+            /[^A-Za-z0-9]/.test(password);
 
-    res.redirect("/collectionagentlogin");
+        if (!passwordValid) {
+            return res.status(400).send(
+                "Password must contain at least 8 characters, uppercase, lowercase, number and special character."
+            );
+        }
 
-  } catch (error) {
+        // Hash incoming token
+        const hashedToken = crypto
+            .createHash("sha256")
+            .update(token)
+            .digest("hex");
 
-    console.log(error);
+        // Find valid token in MASTER DATABASE
+        const agent = await CollectionAgent.findOne({
+            resetPasswordToken: hashedToken,
+            resetPasswordExpires: { $gt: new Date() }
+        }).select("+resetPasswordToken +resetPasswordExpires");
 
-    res.status(500).send("Server Error");
-  }
+        if (!agent) {
+            return res.status(400).send(
+                "Invalid or expired password reset link. Please request a new one."
+            );
+        }
+
+        // Hash new password
+        const hashedPassword = await bcrypt.hash(password, 10);
+
+        // Update only the CollectionAgent master record
+        agent.password = hashedPassword;
+        agent.passwordChangedAt = new Date();
+
+        // Invalidate token after successful reset
+        agent.resetPasswordToken = null;
+        agent.resetPasswordExpires = null;
+
+        await agent.save();
+
+        return res.status(200).send("Password reset successfully.");
+
+    } catch (error) {
+        console.error("Collection Agent Reset Password Error:", error);
+        return res.status(500).send("Server Error");
+    }
 });
+
 
 /* Farmer Login */
 app.post("/farmerlogin", async (req, res) => {
@@ -4960,6 +5092,244 @@ app.get("/admin/collectionagent/status/:id", async (req, res) => {
 
     }
 
+});
+/*admin-superadmin routes*/
+app.post("/adminforgotpassword", async (req, res) => {
+    let admin = null;
+
+    try {
+        const email = req.body.email?.trim().toLowerCase();
+
+        if (!email) {
+            return res.status(400).send("Please enter your admin email.");
+        }
+
+        const apiKey = process.env.RESEND_API_KEY;
+        const fromEmail = process.env.RESEND_FROM_EMAIL;
+        const appUrl = process.env.APP_BASE_URL;
+
+        if (!apiKey || !fromEmail || !appUrl) {
+            console.error("Admin password reset email configuration missing.");
+            return res.status(500).send("Email service is not configured.");
+        }
+
+        // Connect to the existing Admin account database
+        const masterDB = mongoose.connection.useDb("superadmin", {
+            useCache: true
+        });
+
+        const SuperAdmin =
+            masterDB.models.SuperAdmin ||
+            masterDB.model("SuperAdmin", schemas.superAdminSchema);
+
+        admin = await SuperAdmin.findOne({
+            email,
+            status: "Active"
+        });
+
+        const genericMessage =
+            "If an admin account exists for that email, a password reset link has been sent. Please check your inbox and spam folder.";
+
+        // Do not reveal whether the email exists
+        if (!admin) {
+            return res.status(200).send(genericMessage);
+        }
+
+        // Generate secure token
+        const rawToken = crypto.randomBytes(32).toString("hex");
+
+        const hashedToken = crypto
+            .createHash("sha256")
+            .update(rawToken)
+            .digest("hex");
+
+        admin.resetPasswordToken = hashedToken;
+        admin.resetPasswordExpires =
+            new Date(Date.now() + 15 * 60 * 1000);
+
+        await admin.save();
+
+        const resetLink =
+            `${appUrl.replace(/\/$/, "")}/adminresetpassword?token=${rawToken}`;
+
+        const resend = new Resend(apiKey);
+
+        const { error } = await resend.emails.send({
+            from: fromEmail,
+            to: admin.email,
+            subject: "Ksheera - Admin Password Reset",
+            html: `
+                <div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;">
+                    <h2>Ksheera Admin Password Reset</h2>
+
+                    <p>Hello,</p>
+
+                    <p>
+                        We received a request to reset your Admin account password.
+                    </p>
+
+                    <p>
+                        <a href="${resetLink}"
+                           style="display:inline-block;padding:12px 22px;
+                           background:#1769aa;color:#ffffff;
+                           text-decoration:none;border-radius:5px;">
+                            Reset Password
+                        </a>
+                    </p>
+
+                    <p>This link expires in 15 minutes.</p>
+
+                    <p>If you did not request this, please ignore this email.</p>
+
+                    <p>Regards,<br>Ksheera Team</p>
+                </div>
+            `
+        });
+
+        if (error) {
+            admin.resetPasswordToken = null;
+            admin.resetPasswordExpires = null;
+            await admin.save();
+
+            console.error("Admin Resend Error:", error);
+
+            return res.status(500).send(
+                "Unable to send reset email. Please try again."
+            );
+        }
+
+        return res.status(200).send(genericMessage);
+
+    } catch (error) {
+        // Remove token if an error happened after it was stored
+        if (admin) {
+            try {
+                admin.resetPasswordToken = null;
+                admin.resetPasswordExpires = null;
+                await admin.save();
+            } catch (cleanupError) {
+                console.error("Admin token cleanup error:", cleanupError);
+            }
+        }
+
+        console.error("Admin Forgot Password Error:", error);
+        return res.status(500).send("Server Error");
+    }
+});
+app.get("/adminforgotpassword", (req, res) => {
+    res.render("adminforgotpassword");
+});
+app.get("/adminresetpassword", async (req, res) => {
+    try {
+        const token = String(req.query.token || "");
+
+        if (!token) {
+            return res.status(400).send(
+                "Invalid or expired password reset link. Please request a new one."
+            );
+        }
+
+        const hashedToken = crypto
+            .createHash("sha256")
+            .update(token)
+            .digest("hex");
+
+        const masterDB = mongoose.connection.useDb("superadmin", {
+            useCache: true
+        });
+
+        const SuperAdmin =
+            masterDB.models.SuperAdmin ||
+            masterDB.model("SuperAdmin", schemas.superAdminSchema);
+
+        const admin = await SuperAdmin.findOne({
+            resetPasswordToken: hashedToken,
+            resetPasswordExpires: { $gt: new Date() },
+            status: "Active"
+        });
+
+        if (!admin) {
+            return res.status(400).send(
+                "Invalid or expired password reset link. Please request a new one."
+            );
+        }
+
+        return res.render("adminresetpassword", { token });
+
+    } catch (error) {
+        console.error("Admin Reset Page Error:", error);
+        return res.status(500).send("Server Error");
+    }
+});
+app.post("/adminresetpassword", async (req, res) => {
+    try {
+        const { token, password, confirm_password } = req.body;
+
+        if (!token || !password || !confirm_password) {
+            return res.status(400).send("All fields are required.");
+        }
+
+        if (password !== confirm_password) {
+            return res.status(400).send("Passwords do not match.");
+        }
+
+        // Same password rules as your reset page
+        const passwordValid =
+            password.length >= 8 &&
+            /[A-Z]/.test(password) &&
+            /[a-z]/.test(password) &&
+            /[0-9]/.test(password) &&
+            /[^A-Za-z0-9]/.test(password);
+
+        if (!passwordValid) {
+            return res.status(400).send(
+                "Password must contain at least 8 characters, uppercase, lowercase, number and special character."
+            );
+        }
+
+        const hashedToken = crypto
+            .createHash("sha256")
+            .update(token)
+            .digest("hex");
+
+        const masterDB = mongoose.connection.useDb("superadmin", {
+            useCache: true
+        });
+
+        const SuperAdmin =
+            masterDB.models.SuperAdmin ||
+            masterDB.model("SuperAdmin", schemas.superAdminSchema);
+
+        const hashedPassword = await bcrypt.hash(password, 10);
+
+        // Atomic update: the token can only be used once
+        const result = await SuperAdmin.updateOne(
+            {
+                resetPasswordToken: hashedToken,
+                resetPasswordExpires: { $gt: new Date() },
+                status: "Active"
+            },
+            {
+                $set: {
+                    password: hashedPassword,
+                    resetPasswordToken: null,
+                    resetPasswordExpires: null
+                }
+            }
+        );
+
+        if (result.modifiedCount !== 1) {
+            return res.status(400).send(
+                "Invalid or expired password reset link. Please request a new one."
+            );
+        }
+
+        return res.status(200).send("Password reset successfully.");
+
+    } catch (error) {
+        console.error("Admin Reset Password Error:", error);
+        return res.status(500).send("Server Error");
+    }
 });
 /*tenant edit and delete routes*/
  // ==========================================================

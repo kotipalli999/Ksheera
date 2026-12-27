@@ -188,7 +188,19 @@ const collectionAgentSchema = new mongoose.Schema(
     passwordChangedAt: {
         type: Date,
         default: null
-    }
+    },
+    // PASSWORD RESET
+resetPasswordToken: {
+    type: String,
+    default: null,
+    select: false
+},
+
+resetPasswordExpires: {
+    type: Date,
+    default: null,
+    select: false
+}
 
 },
 {
@@ -1056,6 +1068,17 @@ const superAdminSchema = new mongoose.Schema(
       type: String,
       required: true,   // bcrypt hashed password
     },
+    resetPasswordToken: {
+    type: String,
+    default: null,
+    select: false
+},
+
+resetPasswordExpires: {
+    type: Date,
+    default: null,
+    select: false
+},
 
     mobile: {
       type: String,
