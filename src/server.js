@@ -1,14 +1,4 @@
 require("dotenv").config();
-
-const mongoose = require("mongoose");
-
-mongoose.connect(process.env.MONGODB_URI)
-  .then(() => {
-    console.log("MongoDB Atlas Connected Successfully");
-  })
-  .catch((err) => {
-    console.log("MongoDB Connection Error:", err);
-  });
 const crypto = require("crypto");
 const { Resend } = require("resend");
 const express = require("express");
@@ -27,11 +17,12 @@ const { Server } = require("socket.io");
 // ==========================================================
 
 const {
+    mongoose,
+    connectDB,
     CollectionAgent,
     Counter,
     getTenantConnection
 } = require("./mongodb");
-
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
@@ -489,9 +480,22 @@ app.post("/collectionagentforgotpassword", async (req, res) => {
 
 // GET: Display reset-password page
 app.get("/collectionagentresetpassword", (req, res) => {
-    res.render("collectionagentresetpassword");
-});
+    try {
+        const token = String(req.query.token || "");
 
+        if (!token) {
+            return res.status(400).send(
+                "Invalid or expired password reset link."
+            );
+        }
+
+        res.render("collectionagentresetpassword", { token });
+
+    } catch (error) {
+        console.error("Collection Agent reset page error:", error);
+        res.status(500).send("Unable to load password reset page.");
+    }
+});
 
 // POST: Validate token and update password
 app.post("/collectionagentresetpassword", async (req, res) => {
@@ -4357,6 +4361,39 @@ if (!db) {
 
   }
 });
+app.post("/admin/tenant/delete/:id", isSuperAdminLoggedIn, async (req, res) => {
+    try {
+        const agent = await CollectionAgent.findById(req.params.id);
+
+        if (!agent) {
+            return res.status(404).send("Dairy Tenant not found.");
+        }
+
+        const databaseName = agent.databaseName;
+
+        if (!databaseName) {
+            return res.status(400).send("Tenant database name is missing.");
+        }
+
+        // Drop tenant database first
+        const tenant = await getTenantConnection(databaseName);
+
+        await tenant.connection.dropDatabase();
+
+        console.log(`Tenant Database Deleted: ${databaseName}`);
+
+        // Remove master record only after successful DB deletion
+        await CollectionAgent.findByIdAndDelete(req.params.id);
+
+        console.log("Dairy Tenant Deleted Successfully");
+
+        return res.redirect("/admin/dashboard");
+
+    } catch (error) {
+        console.error("Delete Tenant Error:", error);
+        return res.status(500).send("Tenant deletion failed.");
+    }
+});
 // ==========================================================
 // VIEW TENANT DETAILS from database on dashboard
 // ==========================================================
@@ -4951,74 +4988,7 @@ app.post("/collection/get-fat-rate", async (req, res) => {
     }
 
 });
-// ==========================================================
-// DELETE DAIRY TENANT
-// ==========================================================
 
-// ==========================================================
-// SUPER ADMIN → DELETE DAIRY TENANT (COLLECTION AGENT)
-// Ksheera SaaS Production Route
-// ==========================================================
-
-app.get("/admin/tenant/delete/:id", async (req, res) => {
-
-    try {
-
-        // Super Admin Session Check
-        if (!req.session.admin) {
-            return res.redirect("/superadminlogin");
-        }
-
-        // Find Collection Agent (Tenant)
-        const agent = await CollectionAgent.findById(req.params.id);
-
-        if (!agent) {
-            return res.send("Dairy Tenant not found.");
-        }
-
-        // Store database name before deleting document
-        const databaseName = agent.databaseName;
-
-        // Delete Collection Agent from Master DB
-        await CollectionAgent.findByIdAndDelete(req.params.id);
-
-        // Drop Tenant Database
-        try {
-
-            const tenantConnection =
-                await getTenantConnection(databaseName);
-
-            await tenantConnection.dropDatabase();
-
-            console.log(`Tenant Database Deleted: ${databaseName}`);
-
-        } catch (dbError) {
-
-            console.log(
-                "Database Drop Warning:",
-                dbError.message
-            );
-
-        }
-
-        console.log("======================================");
-        console.log("Dairy Tenant Deleted Successfully");
-        console.log("Tenant :", agent.tenantName);
-        console.log("Tenant ID :", agent.tenantId);
-        console.log("Database :", databaseName);
-        console.log("======================================");
-
-        return res.redirect("/admin/dashboard");
-
-    } catch (error) {
-
-        console.log("Delete Tenant Error:", error);
-
-        return res.status(500).send("Delete Tenant Error");
-
-    }
-
-});
 // ==========================================================
 // SUPER ADMIN RESET COLLECTION AGENT PASSWORD
 // ==========================================================
@@ -5243,11 +5213,10 @@ app.get("/adminresetpassword", async (req, res) => {
             masterDB.model("SuperAdmin", schemas.superAdminSchema);
 
         const admin = await SuperAdmin.findOne({
-            resetPasswordToken: hashedToken,
-            resetPasswordExpires: { $gt: new Date() },
-            status: "Active"
-        });
-
+    resetPasswordToken: hashedToken,
+    resetPasswordExpires: { $gt: new Date() },
+    status: "Active"
+}).select("+resetPasswordToken +resetPasswordExpires");
         if (!admin) {
             return res.status(400).send(
                 "Invalid or expired password reset link. Please request a new one."
@@ -5361,12 +5330,17 @@ io.on("connection", (socket) => {
 
 const PORT = process.env.PORT || 3000;
 
-mongoose.connection.once("open", () => {
-  console.log("✅ MongoDB Master Connected");
+connectDB
+    .then(() => {
+        console.log("MongoDB Master Connected");
 
-  if (!server.listening) {
-    server.listen(PORT, () => {
-      console.log(`Server running on port ${PORT}`);
+        if (!server.listening) {
+            server.listen(PORT, () => {
+                console.log(`Server running on port ${PORT}`);
+            });
+        }
+    })
+    .catch((error) => {
+        console.error("MongoDB Connection Failed:", error);
+        process.exit(1);
     });
-  }
-});

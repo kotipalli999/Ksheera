@@ -1,3 +1,4 @@
+
 require("dotenv").config();
 
 const mongoose = require("mongoose");
@@ -7,34 +8,35 @@ const {
     counterSchema,
     farmerSchema,
     milkCollectionSchema,
-    farmerLedgerSchema,       // NEW
+    farmerLedgerSchema,
     paymentSchema,
     paymentTransactionSchema,
     baseRateSchema,
     fatRateSchema
 } = require("./schemas");
+
 // ==========================================================
 // MASTER DATABASE CONNECTION
 // ==========================================================
 
-mongoose.connect(process.env.MONGODB_URI)
-.then(() => {
-    console.log("MongoDB Atlas Connected Successfully");
-})
-.catch((err) => {
-    console.log("MongoDB Connection Error:", err);
+if (!process.env.MONGODB_URI) {
+    throw new Error("MONGODB_URI is missing from environment variables.");
+}
+
+const connectDB = mongoose.connect(process.env.MONGODB_URI, {
+    maxPoolSize: 50,
+    minPoolSize: 5,
+    serverSelectionTimeoutMS: 10000
 });
 
 // ==========================================================
 // MASTER DATABASE MODELS
 // ==========================================================
 
-// Collection Agent = Tenant (Master Database)
 const CollectionAgent =
     mongoose.models.CollectionAgent ||
     mongoose.model("CollectionAgent", collectionAgentSchema);
 
-// Counter Collection
 const Counter =
     mongoose.models.Counter ||
     mongoose.model("Counter", counterSchema);
@@ -43,26 +45,29 @@ const Counter =
 // TENANT DATABASE CONNECTION (SaaS)
 // ==========================================================
 
-const tenantConnections = {};
+const tenantConnections = new Map();
 
 async function getTenantConnection(databaseName) {
 
-    if (!databaseName) {
-        throw new Error("Tenant database name is required.");
+    // Validate tenant database name
+    if (
+        typeof databaseName !== "string" ||
+        !/^ksheera_[a-zA-Z0-9_]+$/.test(databaseName)
+    ) {
+        throw new Error("Invalid tenant database name.");
     }
 
-    if (tenantConnections[databaseName]) {
-        return tenantConnections[databaseName];
+    // Return cached tenant models
+    if (tenantConnections.has(databaseName)) {
+        return tenantConnections.get(databaseName);
     }
 
+    // Select tenant database using existing connection
     const connection = mongoose.connection.useDb(databaseName, {
         useCache: true
     });
 
-    // ============================
-    // Tenant Models
-    // ============================
-
+    // Register tenant models
     const Farmer =
         connection.models.Farmer ||
         connection.model("Farmer", farmerSchema);
@@ -95,7 +100,7 @@ async function getTenantConnection(databaseName) {
         connection.models.Counter ||
         connection.model("Counter", counterSchema);
 
-    tenantConnections[databaseName] = {
+    const tenantModels = {
         connection,
         Farmer,
         MilkCollection,
@@ -107,18 +112,22 @@ async function getTenantConnection(databaseName) {
         Counter: TenantCounter
     };
 
-    console.log(`Tenant DB Ready : ${databaseName}`);
+    tenantConnections.set(databaseName, tenantModels);
 
-    return tenantConnections[databaseName];
+    console.log(`Tenant DB Ready: ${databaseName}`);
+
+    return tenantModels;
 }
+
 // ==========================================================
 // EXPORTS
 // ==========================================================
 
 module.exports = {
     mongoose,
+    connectDB,
     CollectionAgent,
     Counter,
     getTenantConnection,
-    farmerLedgerSchema   // ✅ ADD THIS LINE
+    farmerLedgerSchema
 };

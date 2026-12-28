@@ -221,10 +221,15 @@
             <i class="fa fa-user-check"></i>
         </a>
 
-        <a href="/admin/tenant/delete/{{_id}}" class="action delete" title="Delete Tenant">
-            <i class="fa fa-trash"></i>
-        </a>
+        <form action="/admin/tenant/delete/{{_id}}"
+      method="POST"
+      style="display:inline;">
 
+    <button type="submit" class="action delete" title="Delete Tenant">
+        <i class="fa fa-trash"></i>
+    </button>
+
+</form>
     </td>
 
 </tr>
@@ -608,25 +613,21 @@
     // CONFIRM DELETE TENANT
     // ============================================================
 
-    document.querySelectorAll(".action.delete").forEach((link) => {
+    document.querySelectorAll('form[action^="/admin/tenant/delete/"]').forEach((form) => {
 
-        link.addEventListener("click", function (e) {
+    form.addEventListener("submit", function (e) {
 
-            const tenantName =
-                this.dataset.tenant || "this dairy tenant";
+        const confirmDelete = confirm(
+            "Are you sure you want to permanently delete this dairy tenant and its database?\n\nThis action cannot be undone."
+        );
 
-            const confirmDelete = confirm(
-                `Are you sure you want to delete "${tenantName}"?\n\nThis action cannot be undone.`
-            );
-
-            if (!confirmDelete) {
-                e.preventDefault();
-            }
-
-        });
+        if (!confirmDelete) {
+            e.preventDefault();
+        }
 
     });
 
+});
     console.log("✅ Ksheera SaaS Dashboard Loaded Successfully");
 
 })();

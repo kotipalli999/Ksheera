@@ -1,14 +1,16 @@
+
 const mongoose = require("mongoose");
-const { getTenantConnection } = require("../dbManager");
-const { createModels } = require("../modelFactory");
+const { getTenantConnection } = require("../mongodb");
 const schemas = require("../schemas");
 
 module.exports = async function (req, res, next) {
     console.log("Tenant Middleware Hit");
 
     try {
-        // Always attach SuperAdmin model
-        const masterDB = mongoose.connection.useDb("superadmin");
+        // Attach SuperAdmin model from master database
+        const masterDB = mongoose.connection.useDb("superadmin", {
+            useCache: true
+        });
 
         req.models = {
             SuperAdmin:
@@ -16,25 +18,29 @@ module.exports = async function (req, res, next) {
                 masterDB.model("SuperAdmin", schemas.superAdminSchema)
         };
 
-        // If no tenant selected yet, continue (Super Admin login)
+        // No tenant selected yet (Super Admin login)
         if (!req.session.databaseName) {
             return next();
         }
 
-        // Load tenant database
-        const db = await getTenantConnection(req.session.databaseName);
+        // Load tenant database and models
+        const tenant = await getTenantConnection(
+            req.session.databaseName
+        );
 
-        req.db = db;
+        // Attach tenant connection
+        req.db = tenant.connection;
 
         // Attach tenant models
-        Object.assign(req.models, createModels(db, schemas));
+        const { connection, ...tenantModels } = tenant;
+        Object.assign(req.models, tenantModels);
 
         console.log("Tenant Loaded:", req.session.databaseName);
 
-        next();
+        return next();
 
     } catch (error) {
-        console.log("Tenant Middleware Error:", error);
-        res.status(500).send("Database Connection Error");
+        console.error("Tenant Middleware Error:", error);
+        return res.status(500).send("Database Connection Error");
     }
 };

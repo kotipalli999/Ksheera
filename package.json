@@ -3,8 +3,9 @@
   "version": "1.0.0",
   "main": "src/server.js",
   "scripts": {
-    "start": "node src/server.js"
-  },
+  "start": "node src/server.js",
+  "restart": "powershell -NoProfile -Command \"Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique | ForEach-Object { Stop-Process -Id $_ -Force }\" && node src/server.js"
+},
   "dependencies": {
     "bcrypt": "^6.0.0",
     "dotenv": "^17.4.2",
