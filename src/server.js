@@ -365,17 +365,39 @@ app.get("/logout", (req, res) => {
 
 
 
+
 /* ==========================================================
    COLLECTION AGENT FORGOT PASSWORD - MASTER DATABASE
    ========================================================== */
 
-// POST: Generate token and send reset email
 app.post("/collectionagentforgotpassword", async (req, res) => {
+    let agent;
+
+    const genericMessage =
+        "If this email is registered, a password reset link will be sent.";
+
+    // Safely clear a generated reset token
+    const clearResetToken = async () => {
+        if (!agent) return;
+
+        try {
+            agent.resetPasswordToken = null;
+            agent.resetPasswordExpires = null;
+            await agent.save();
+        } catch (cleanupError) {
+            console.error("Reset token cleanup failed:", cleanupError);
+        }
+    };
+
     try {
-        const email = req.body.email?.trim().toLowerCase();
+        const email = String(req.body.email || "")
+            .trim()
+            .toLowerCase();
 
         if (!email) {
-            return res.status(400).send("Please enter your registered email.");
+            return res.status(400).send(
+                "Please enter your registered email."
+            );
         }
 
         // Resend configuration
@@ -385,15 +407,29 @@ app.post("/collectionagentforgotpassword", async (req, res) => {
 
         if (!apiKey || !fromEmail || !appUrl) {
             console.error("Password reset email configuration is missing.");
-            return res.status(500).send("Email service is not configured.");
+            return res.status(500).send(
+                "Email service is not configured."
+            );
         }
 
-        // CollectionAgent is stored in MASTER DATABASE
-        const agent = await CollectionAgent.findOne({ email });
+        // Validate application URL
+        let baseUrl;
 
-        // Generic response prevents email address enumeration
-        const genericMessage =
-            "If this email is registered, a password reset link will be sent.";
+        try {
+            baseUrl = new URL(appUrl);
+
+            if (baseUrl.protocol !== "https:") {
+                throw new Error("APP_BASE_URL must use HTTPS.");
+            }
+        } catch (urlError) {
+            console.error("Invalid APP_BASE_URL:", urlError.message);
+            return res.status(500).send(
+                "Password reset service is not configured correctly."
+            );
+        }
+
+        // Find Collection Agent in MASTER DATABASE
+        agent = await CollectionAgent.findOne({ email });
 
         if (!agent) {
             return res.status(200).send(genericMessage);
@@ -402,7 +438,7 @@ app.post("/collectionagentforgotpassword", async (req, res) => {
         // Generate secure random token
         const rawToken = crypto.randomBytes(32).toString("hex");
 
-        // Store only SHA-256 hash in database
+        // Store only SHA-256 hash
         const hashedToken = crypto
             .createHash("sha256")
             .update(rawToken)
@@ -415,64 +451,102 @@ app.post("/collectionagentforgotpassword", async (req, res) => {
 
         await agent.save();
 
-        // Build reset link using configured application URL
-        const resetLink =
-            `${appUrl.replace(/\/$/, "")}/collectionagentresetpassword?token=${rawToken}`;
+        // Build reset URL
+        const resetUrl = new URL(
+            "/collectionagentresetpassword",
+            baseUrl.origin
+        );
+
+        resetUrl.searchParams.set("token", rawToken);
+
+        // Escape agent name before inserting into HTML
+        const safeName = String(
+            agent.name || "Collection Agent"
+        ).replace(/[&<>"']/g, char => ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;"
+        })[char]);
 
         // Send email using Resend
         const resend = new Resend(apiKey);
 
-        const { error } = await resend.emails.send({
-            from: fromEmail,
-            to: agent.email,
-            subject: "Ksheera - Collection Agent Password Reset",
-            html: `
-                <div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;">
-                    <h2>Ksheera Password Reset</h2>
+        try {
+            const result = await resend.emails.send({
+                from: fromEmail,
+                to: agent.email,
+                subject: "Ksheera - Collection Agent Password Reset",
+                html: `
+                    <div style="font-family:Arial,sans-serif;
+                                max-width:600px;margin:auto;">
 
-                    <p>Hello ${agent.name || "Collection Agent"},</p>
+                        <h2>Ksheera Password Reset</h2>
 
-                    <p>
-                        We received a request to reset your Ksheera
-                        Collection Agent account password.
-                    </p>
+                        <p>Hello ${safeName},</p>
 
-                    <p>
-                        <a href="${resetLink}"
-                           style="display:inline-block;padding:12px 22px;
-                           background:#1769aa;color:#ffffff;
-                           text-decoration:none;border-radius:5px;">
-                            Reset Password
-                        </a>
-                    </p>
+                        <p>
+                            We received a request to reset your Ksheera
+                            Collection Agent account password.
+                        </p>
 
-                    <p>This link expires in 15 minutes.</p>
+                        <p>
+                            <a href="${resetUrl.toString()}"
+                               style="display:inline-block;
+                               padding:12px 22px;
+                               background:#1769aa;color:#ffffff;
+                               text-decoration:none;border-radius:5px;">
+                                Reset Password
+                            </a>
+                        </p>
 
-                    <p>If you did not request this, please ignore this email.</p>
+                        <p>This link expires in 15 minutes.</p>
 
-                    <p>Regards,<br>Ksheera Team</p>
-                </div>
-            `
-        });
+                        <p>
+                            If you did not request this,
+                            please ignore this email.
+                        </p>
 
-        if (error) {
-            // Remove unusable token if email delivery fails
-            agent.resetPasswordToken = null;
-            agent.resetPasswordExpires = null;
-            await agent.save();
+                        <p>Regards,<br>Ksheera Team</p>
+                    </div>
+                `
+            });
 
-            console.error("Resend Email Error:", error);
-            return res.status(500).send("Unable to send reset email. Please try again.");
+            if (result.error) {
+                console.error("Resend Email Error:", result.error);
+
+                await clearResetToken();
+
+                return res.status(200).send(genericMessage);
+            }
+
+            console.log("Password reset email accepted by Resend.");
+
+            return res.status(200).send(genericMessage);
+
+        } catch (sendError) {
+            console.error("Resend Sending Exception:", sendError);
+
+            await clearResetToken();
+
+            return res.status(200).send(genericMessage);
         }
 
-        return res.status(200).send(genericMessage);
-
     } catch (error) {
-        console.error("Collection Agent Forgot Password Error:", error);
+        console.error(
+            "Collection Agent Forgot Password Error:",
+            error
+        );
+
         return res.status(500).send("Server Error");
     }
 });
+/* ==========================================================
+   COLLECTION AGENT RESET PASSWORD - MASTER DATABASE
+   ========================================================== */
 
+// GET: Display reset-password page
 
 /* ==========================================================
    COLLECTION AGENT RESET PASSWORD - MASTER DATABASE
@@ -483,34 +557,69 @@ app.get("/collectionagentresetpassword", (req, res) => {
     try {
         const token = String(req.query.token || "");
 
-        if (!token) {
+        // Validate token format
+        if (!/^[a-f0-9]{64}$/i.test(token)) {
             return res.status(400).send(
                 "Invalid or expired password reset link."
             );
         }
 
-        res.render("collectionagentresetpassword", { token });
+        // Protect sensitive reset-token URL
+        res.set({
+            "Cache-Control": "no-store",
+            "Referrer-Policy": "no-referrer"
+        });
+
+        return res.render("collectionagentresetpassword", {
+            token
+        });
 
     } catch (error) {
         console.error("Collection Agent reset page error:", error);
-        res.status(500).send("Unable to load password reset page.");
+
+        return res.status(500).send(
+            "Unable to load password reset page."
+        );
     }
 });
+
 
 // POST: Validate token and update password
 app.post("/collectionagentresetpassword", async (req, res) => {
     try {
         const { token, password, confirm_password } = req.body;
 
-        if (!token || !password || !confirm_password) {
-            return res.status(400).send("All fields are required.");
+        // Validate input types
+        if (
+            typeof token !== "string" ||
+            typeof password !== "string" ||
+            typeof confirm_password !== "string"
+        ) {
+            return res.status(400).send(
+                "All fields are required."
+            );
+        }
+
+        // Validate token format
+        if (!/^[a-f0-9]{64}$/i.test(token)) {
+            return res.status(400).send(
+                "Invalid or expired password reset link. Please request a new one."
+            );
+        }
+
+        if (!password || !confirm_password) {
+            return res.status(400).send(
+                "All fields are required."
+            );
         }
 
         if (password !== confirm_password) {
-            return res.status(400).send("Passwords do not match.");
+            return res.status(400).send(
+                "Passwords do not match."
+            );
         }
 
-        // Match the password rules used by the reset page
+        // Password complexity validation
         const passwordValid =
             password.length >= 8 &&
             /[A-Z]/.test(password) &&
@@ -530,11 +639,31 @@ app.post("/collectionagentresetpassword", async (req, res) => {
             .update(token)
             .digest("hex");
 
-        // Find valid token in MASTER DATABASE
-        const agent = await CollectionAgent.findOne({
-            resetPasswordToken: hashedToken,
-            resetPasswordExpires: { $gt: new Date() }
-        }).select("+resetPasswordToken +resetPasswordExpires");
+        // Hash new password
+        const hashedPassword = await bcrypt.hash(password, 10);
+
+        // Atomically validate token, update password,
+        // and invalidate token in MASTER DATABASE
+        const agent = await CollectionAgent.findOneAndUpdate(
+            {
+                resetPasswordToken: hashedToken,
+                resetPasswordExpires: { $gt: new Date() }
+            },
+            {
+                $set: {
+                    password: hashedPassword,
+                    passwordChangedAt: new Date()
+                },
+                $unset: {
+                    resetPasswordToken: "",
+                    resetPasswordExpires: ""
+                }
+            },
+            {
+                new: true,
+                runValidators: true
+            }
+        );
 
         if (!agent) {
             return res.status(400).send(
@@ -542,28 +671,23 @@ app.post("/collectionagentresetpassword", async (req, res) => {
             );
         }
 
-        // Hash new password
-        const hashedPassword = await bcrypt.hash(password, 10);
+        console.log(
+            "Collection Agent password reset completed successfully."
+        );
 
-        // Update only the CollectionAgent master record
-        agent.password = hashedPassword;
-        agent.passwordChangedAt = new Date();
-
-        // Invalidate token after successful reset
-        agent.resetPasswordToken = null;
-        agent.resetPasswordExpires = null;
-
-        await agent.save();
-
-        return res.status(200).send("Password reset successfully.");
+        return res.status(200).send(
+            "Password reset successfully."
+        );
 
     } catch (error) {
-        console.error("Collection Agent Reset Password Error:", error);
+        console.error(
+            "Collection Agent Reset Password Error:",
+            error
+        );
+
         return res.status(500).send("Server Error");
     }
 });
-
-
 /* Farmer Login */
 app.post("/farmerlogin", async (req, res) => {
     try {
