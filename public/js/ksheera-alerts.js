@@ -1,11 +1,20 @@
 
 // ===================================
-// Ksheera Common SweetAlert2 System
+// Ksheera Premium SweetAlert System
 // ===================================
 
-// Success message
+const ksheeraAlertTheme = {
+    customClass: {
+        popup: "ksheera-popup"
+    },
+    buttonsStyling: false,
+    backdrop: "rgba(5, 10, 25, 0.70)"
+};
+
+// Success
 function showSuccess(title, message) {
     Swal.fire({
+        ...ksheeraAlertTheme,
         icon: "success",
         title: title || "Success!",
         text: message || "Operation completed successfully.",
@@ -15,9 +24,10 @@ function showSuccess(title, message) {
     });
 }
 
-// Error message
+// Error
 function showError(title, message) {
     Swal.fire({
+        ...ksheeraAlertTheme,
         icon: "error",
         title: title || "Something went wrong!",
         text: message || "Please try again.",
@@ -26,20 +36,21 @@ function showError(title, message) {
     });
 }
 
-// Warning message
+// Warning
 function showWarning(title, message) {
     Swal.fire({
+        ...ksheeraAlertTheme,
         icon: "warning",
         title: title || "Warning!",
         text: message || "Please check your input.",
-        confirmButtonText: "OK",
-        confirmButtonColor: "#f59e0b"
+        confirmButtonText: "OK"
     });
 }
 
-// Information message
+// Information
 function showInfo(title, message) {
     Swal.fire({
+        ...ksheeraAlertTheme,
         icon: "info",
         title: title || "Information",
         text: message || "",
@@ -47,40 +58,41 @@ function showInfo(title, message) {
     });
 }
 
-// Delete / Important action confirmation
+// Confirmation
 async function confirmAction(
     title,
     message,
     confirmText = "Yes, Continue"
 ) {
     const result = await Swal.fire({
+        ...ksheeraAlertTheme,
         icon: "warning",
         title: title || "Are you sure?",
         text: message || "Do you want to continue?",
         showCancelButton: true,
         confirmButtonText: confirmText,
         cancelButtonText: "Cancel",
-        confirmButtonColor: "#dc2626",
-        cancelButtonColor: "#64748b",
         reverseButtons: true
     });
 
     return result.isConfirmed;
 }
 
-// Loading popup
+// Loading
 function showLoading(message = "Please wait...") {
     Swal.fire({
+        ...ksheeraAlertTheme,
         title: message,
         allowOutsideClick: false,
         allowEscapeKey: false,
+        showConfirmButton: false,
         didOpen: () => {
             Swal.showLoading();
         }
     });
 }
 
-// Close loading popup
+// Close
 function closeAlert() {
     Swal.close();
 }

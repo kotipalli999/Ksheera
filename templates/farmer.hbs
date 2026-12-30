@@ -298,6 +298,28 @@ document.addEventListener("DOMContentLoaded", function () {
     closeMenu();
 
 });
+
+/* =========================================
+   KSHEERA FARMERS PAGE LOGOUT
+========================================= */
+
+document.querySelector(".logout")
+?.addEventListener("click", async function(e) {
+
+    e.preventDefault();
+
+    const confirmed = await confirmAction(
+        "Confirm Logout",
+        "Are you sure you want to logout from Ksheera?",
+        "Yes, Logout"
+    );
+
+    if (confirmed) {
+        window.location.href = "/logout";
+    }
+
+});
+
 </script>
 {{> sweetalert-scripts}}
 </body>

@@ -832,6 +832,26 @@ document.addEventListener("DOMContentLoaded", function () {
     });
 
 });
+/* =========================================
+   KSHEERA PAGE LOGOUT
+========================================= */
+
+document.querySelector(".logout")
+?.addEventListener("click", async function(e) {
+
+    e.preventDefault();
+
+    const confirmed = await confirmAction(
+        "Confirm Logout",
+        "Are you sure you want to logout from Ksheera?",
+        "Yes, Logout"
+    );
+
+    if (confirmed) {
+        window.location.href = "/collectionagentlogout";
+    }
+
+});
 </script>
 {{> sweetalert-scripts}}
 </body>

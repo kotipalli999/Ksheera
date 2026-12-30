@@ -1,0 +1,147 @@
+
+/* ==========================================
+   KSHEERA - COMMON PREMIUM ALERT THEME
+   Brand: Green + Lime
+========================================== */
+
+.swal2-popup.ksheera-popup {
+    font-family: 'Segoe UI', sans-serif !important;
+    background: #FFFFFF !important;
+    color: #1E293B !important;
+
+    width: 420px !important;
+    max-width: calc(100% - 30px) !important;
+
+    border: 1px solid #DCFCE7 !important;
+    border-radius: 18px !important;
+
+    padding: 30px 26px !important;
+
+    box-shadow:
+        0 15px 45px rgba(21, 128, 61, 0.13),
+        0 4px 12px rgba(15, 23, 42, 0.06) !important;
+}
+
+/* Title */
+.ksheera-popup .swal2-title {
+    color: #14532D !important;
+    font-size: 23px !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.4px;
+}
+
+/* Message */
+.ksheera-popup .swal2-html-container {
+    color: #475569 !important;
+    font-size: 15px !important;
+    line-height: 1.6 !important;
+}
+
+/* Success icon */
+.ksheera-popup .swal2-icon.swal2-success {
+    border-color: #15803D !important;
+    color: #15803D !important;
+}
+
+.ksheera-popup .swal2-success-line-tip,
+.ksheera-popup .swal2-success-line-long {
+    background-color: #15803D !important;
+}
+
+/* Error icon */
+.ksheera-popup .swal2-icon.swal2-error {
+    border-color: #DC2626 !important;
+}
+
+.ksheera-popup .swal2-x-mark-line-left,
+.ksheera-popup .swal2-x-mark-line-right {
+    background-color: #DC2626 !important;
+}
+
+/* Warning icon */
+.ksheera-popup .swal2-icon.swal2-warning {
+    border-color: #F59E0B !important;
+    color: #F59E0B !important;
+}
+
+/* Information icon */
+.ksheera-popup .swal2-icon.swal2-info {
+    border-color: #15803D !important;
+    color: #15803D !important;
+}
+
+/* All buttons */
+.ksheera-popup .swal2-actions button {
+    border: none !important;
+    border-radius: 10px !important;
+    padding: 11px 24px !important;
+    font-family: 'Segoe UI', sans-serif !important;
+    font-size: 14px !important;
+    font-weight: 600 !important;
+    transition: all 0.2s ease !important;
+}
+
+/* Confirm button */
+.ksheera-popup .swal2-confirm {
+    background: linear-gradient(
+        135deg,
+        #14532D,
+        #15803D
+    ) !important;
+
+    color: #FFFFFF !important;
+    box-shadow: 0 4px 10px rgba(21, 128, 61, 0.2);
+}
+
+.ksheera-popup .swal2-confirm:hover {
+    background: #166534 !important;
+    transform: translateY(-1px);
+}
+
+/* Cancel button */
+.ksheera-popup .swal2-cancel {
+    background: #F1F5F9 !important;
+    color: #334155 !important;
+}
+
+.ksheera-popup .swal2-cancel:hover {
+    background: #E2E8F0 !important;
+}
+
+/* Timer progress */
+.ksheera-popup .swal2-timer-progress-bar {
+    background: #84CC16 !important;
+}
+
+/* Popup animation */
+.swal2-show.ksheera-popup {
+    animation: ksheeraPopupIn 0.3s ease-out;
+}
+
+@keyframes ksheeraPopupIn {
+    from {
+        opacity: 0;
+        transform: scale(0.94) translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+    }
+}
+
+/* Mobile responsive */
+@media (max-width: 480px) {
+    .swal2-popup.ksheera-popup {
+        width: calc(100% - 30px) !important;
+        padding: 25px 18px !important;
+        border-radius: 16px !important;
+    }
+
+    .ksheera-popup .swal2-title {
+        font-size: 20px !important;
+    }
+
+    .ksheera-popup .swal2-actions button {
+        padding: 10px 19px !important;
+    }
+}
