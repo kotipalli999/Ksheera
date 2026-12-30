@@ -3,6 +3,7 @@ const crypto = require("crypto");
 const { Resend } = require("resend");
 const express = require("express");
 const path = require("path");
+const fs = require("fs");
 const http = require("http");
 const bcrypt = require("bcrypt");
 const multer = require("multer");
@@ -109,6 +110,16 @@ app.set("views", templatesPath);
 
 app.engine("hbs", hbs.__express);
 hbs.registerPartials(templatesPath);
+// Explicit SweetAlert partial registration
+const sweetAlertPartialPath = path.join(
+    templatesPath,
+    "sweetalert-scripts.hbs"
+);
+
+hbs.registerPartial(
+    "sweetalert-scripts",
+    fs.readFileSync(sweetAlertPartialPath, "utf8")
+);
 
 app.use(express.static(path.join(__dirname, "../public")));
 hbs.registerHelper("formatDate", function(date) {
@@ -133,9 +144,11 @@ app.get("/", (req, res) => {
 });
 
 app.get("/collectionagentlogin", (req, res) => {
-  res.render("collectionagentlogin");
-});
+    const alert = req.session.alert || null;
+    delete req.session.alert;
 
+    res.render("collectionagentlogin", { alert });
+});
 app.get("/farmerlogin", (req, res) => {
   res.render("farmerlogin");
 });
@@ -185,9 +198,17 @@ app.post("/collectionagentlogin", async (req, res) => {
 
         // Accept Username OR Email
         const { username, password } = req.body;
+const loginId = String(username || "").trim().toLowerCase();
 
-        const loginId = username.trim().toLowerCase();
+if (!loginId || !password) {
+    req.session.alert = {
+        type: "warning",
+        title: "Required Fields",
+        message: "Please enter username and password."
+    };
 
+    return res.redirect("/collectionagentlogin");
+}
         /*
          * Login happens BEFORE tenant is known.
          * Use master CollectionAgent collection.
@@ -205,20 +226,35 @@ app.post("/collectionagentlogin", async (req, res) => {
 
         // User not found
         if (!agent) {
-            return res.send("Invalid Username or Email");
-        }
+            req.session.alert = {
+    type: "error",
+    title: "Login Failed",
+    message: "Invalid username or email."
+};
+return res.redirect("/collectionagentlogin");
+}
 
         // Account status check
         if (agent.status !== "Active") {
-            return res.send("Your account is Inactive or Blocked. Contact Super Admin.");
-        }
+            req.session.alert = {
+    type: "warning",
+    title: "Account Inactive",
+    message: "Your account is inactive or blocked. Contact Super Admin."
+};
+return res.redirect("/collectionagentlogin");
+}
 
         // Password verification
         const isMatch = await bcrypt.compare(password, agent.password);
 
         if (!isMatch) {
-            return res.send("Invalid Password");
-        }
+           req.session.alert = {
+    type: "error",
+    title: "Login Failed",
+    message: "Invalid password."
+};
+return res.redirect("/collectionagentlogin");
+}
 
         // Update login time
         agent.lastLoginAt = new Date();
@@ -249,14 +285,24 @@ app.post("/collectionagentlogin", async (req, res) => {
         console.log("======================================");
 
         // Redirect to Collection Agent Dashboard
-        return res.redirect("/collectionagentdashboardmenu");
+        req.session.alert = {
+    type: "success",
+    title: "Login Successful",
+    message: `Welcome ${agent.name}!`
+};
 
+return res.redirect("/collectionagentdashboardmenu");
     } catch (error) {
 
         console.log("Collection Agent Login Error :", error);
 
-        return res.status(500).send("Server Error");
+        req.session.alert = {
+    type: "error",
+    title: "Server Error",
+    message: "Unable to process login. Please try again."
+};
 
+return res.redirect("/collectionagentlogin");
     }
 
 });
@@ -1136,7 +1182,10 @@ console.log("Step 5");
 
 };
 
-    res.render("collectionagentdashboardmenu", dashboardData);
+    dashboardData.alert = req.session.alert || null;
+delete req.session.alert;
+
+res.render("collectionagentdashboardmenu", dashboardData);
     console.log("Step 7");
   } catch (error) {
     console.log(error);

@@ -130,6 +130,23 @@
 
 </div>
 </footer>
+{{> sweetalert-scripts}}
+{{#if alert}}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const alertType = "{{alert.type}}";
+    const title = "{{alert.title}}";
+    const message = "{{alert.message}}";
 
+    if (alertType === "success") {
+        showSuccess(title, message);
+    } else if (alertType === "error") {
+        showError(title, message);
+    } else if (alertType === "warning") {
+        showWarning(title, message);
+    }
+});
+</script>
+{{/if}}
 </body>
 </html>
