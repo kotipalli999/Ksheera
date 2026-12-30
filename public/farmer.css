@@ -721,3 +721,250 @@ table .filter-btn:hover {
         max-width: 100%;
     }
 }
+/* =========================================
+   KSHEERA FARMERS PAGE - RESPONSIVE LAYOUT
+   Append this section at the END of farmer.css
+========================================= */
+
+@media screen and (max-width: 768px) {
+
+    /* Page and main card */
+    .main-content {
+        width: 100% !important;
+        margin-left: 0 !important;
+        padding: 120px 14px 24px !important;
+        min-width: 0;
+    }
+
+    .main-content .card {
+        width: 100%;
+        padding: 16px;
+        border-radius: 14px;
+    }
+
+    /* Page title and Add Farmer button */
+    .main-content .card > div:first-child {
+        display: flex !important;
+        flex-wrap: wrap;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 12px;
+        margin-bottom: 18px !important;
+    }
+
+    .main-content .card > div:first-child h2 {
+        font-size: 19px;
+        line-height: 1.4;
+    }
+
+    #addFarmerBtn {
+        min-height: 42px;
+        padding: 10px 14px;
+    }
+
+    /* Farmer form - responsive CSS grid */
+    #farmerFormCard {
+        padding: 16px;
+    }
+
+    #farmerFormCard form > div:first-child {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 14px;
+    }
+
+    #farmerFormCard .form-group {
+        min-width: 0;
+    }
+
+    #farmerFormCard input,
+    #farmerFormCard select {
+        width: 100%;
+        min-height: 44px;
+        font-size: 16px;
+    }
+
+    #farmerFormCard form > .form-group {
+        margin-bottom: 16px !important;
+    }
+
+    #farmerFormCard button[type="submit"] {
+        width: 100%;
+        min-height: 46px;
+        justify-content: center;
+    }
+
+    /* Convert desktop table into mobile farmer cards */
+    .table-responsive {
+        width: 100%;
+        overflow: visible;
+        margin-top: 16px;
+    }
+
+    .table-responsive table {
+        display: block;
+        width: 100%;
+        min-width: 0 !important;
+        border: 0;
+    }
+
+    .table-responsive thead {
+        display: none;
+    }
+
+    .table-responsive tbody {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 14px;
+        width: 100%;
+    }
+
+    .table-responsive tbody tr {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
+        padding: 12px 14px;
+        background: #FFFFFF;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        box-shadow: var(--shadow);
+    }
+
+    .table-responsive tbody tr:hover {
+        background: #FFFFFF;
+    }
+
+    .table-responsive tbody td {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        width: 100%;
+        padding: 9px 0;
+        border-bottom: 1px solid #EDF2F7;
+        font-size: 14px;
+        overflow-wrap: anywhere;
+    }
+
+    /* Field labels */
+    .table-responsive tbody td:nth-child(1)::before {
+        content: "Farmer ID";
+    }
+
+    .table-responsive tbody td:nth-child(2)::before {
+        content: "Name";
+    }
+
+    .table-responsive tbody td:nth-child(3)::before {
+        content: "Mobile";
+    }
+
+    .table-responsive tbody td:nth-child(4)::before {
+        content: "Village";
+    }
+
+    .table-responsive tbody td:nth-child(5)::before {
+        content: "Milk Type";
+    }
+
+    .table-responsive tbody td:nth-child(6)::before {
+        content: "Status";
+    }
+
+    .table-responsive tbody td::before {
+        flex: 0 0 85px;
+        color: var(--text-muted);
+        font-size: 12px;
+        font-weight: 600;
+    }
+
+    /* =========================================
+   MOBILE ACTION BUTTONS - HORIZONTAL
+========================================= */
+
+@media screen and (max-width: 768px) {
+
+    .table-responsive tbody td:last-child {
+        display: flex !important;
+        flex-direction: row !important;
+        flex-wrap: nowrap !important;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 6px;
+        width: 100%;
+        padding-top: 12px;
+        border-bottom: 0;
+    }
+
+    .table-responsive tbody td:last-child::before {
+        display: none;
+    }
+
+    .table-responsive tbody td:last-child a {
+        display: inline-flex !important;
+        flex: 1 1 0;
+        width: auto !important;
+        min-width: 0;
+        min-height: 36px;
+        justify-content: center;
+        align-items: center;
+        padding: 8px 5px !important;
+        margin: 0 !important;
+        font-size: 11px !important;
+        white-space: nowrap;
+    }
+}
+
+@media screen and (max-width: 380px) {
+
+    .table-responsive tbody td:last-child {
+        gap: 4px;
+    }
+
+    .table-responsive tbody td:last-child a {
+        font-size: 10px !important;
+        padding: 8px 3px !important;
+    }
+}
+    /* No-farmers message */
+    .table-responsive tbody td[colspan="7"] {
+        display: block;
+        padding: 18px 8px;
+        text-align: center;
+        border: 0;
+    }
+
+    .table-responsive tbody td[colspan="7"]::before {
+        content: none;
+    }
+}
+
+/* Narrow phones */
+@media screen and (max-width: 480px) {
+
+    .main-content {
+        padding-left: 10px !important;
+        padding-right: 10px !important;
+    }
+
+    .main-content .card {
+        padding: 12px;
+    }
+
+    /* One form field per row */
+    #farmerFormCard form > div:first-child {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+
+    .table-responsive tbody tr {
+        padding: 10px;
+    }
+
+    .table-responsive tbody td::before {
+        flex-basis: 72px;
+    }
+
+    .table-responsive tbody td:last-child a {
+        flex: 1 1 auto;
+    }
+}
