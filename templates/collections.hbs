@@ -39,8 +39,7 @@
             <a href="/agent/payment-transactions">📈 Payment Transactions</a>
             <a href="">🖥️ Device Status</a>
             <a href="">⚙️ Settings</a>
-            <a href="/collectionagentlogout" class="logout">🚪 Logout</a>
-        </div>
+            <a href="/logout" class="logout">🚪 Logout</a></div>
         </div>
 
     <!-- Main content starts below the mobile hamburger header -->
@@ -1217,21 +1216,31 @@ function toggleMenu() {
 /* =========================================
    KSHEERA PAGE LOGOUT
 ========================================= */
+/* =========================================
+   KSHEERA PAGE LOGOUT
+========================================= */
 
-document.querySelector(".logout")
-?.addEventListener("click", async function(e) {
+document.addEventListener("DOMContentLoaded", function () {
 
-    e.preventDefault();
+    const logoutBtn = document.querySelector(".logout");
 
-    const confirmed = await confirmAction(
-        "Confirm Logout",
-        "Are you sure you want to logout from Ksheera?",
-        "Yes, Logout"
-    );
+    if (!logoutBtn) return;
 
-    if (confirmed) {
-        window.location.href = "/collectionagentlogout";
-    }
+    logoutBtn.addEventListener("click", async function (e) {
+
+        e.preventDefault();
+
+        const confirmLogout = await confirmAction(
+            "Confirm Logout",
+            "Are you sure you want to logout from Ksheera?",
+            "Yes, Logout"
+        );
+
+        if (confirmLogout) {
+            window.location.href = "/logout";
+        }
+
+    });
 
 });
 </script>
